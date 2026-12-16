@@ -1,0 +1,170 @@
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="/" aria-label="Phonorix AI home">
+      <img src="/phonorix-logo.png" alt="phonorix ai" />
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="/">Home</a>
+      <a href="/demo/" aria-current="page">Demo</a>
+    </nav>
+    <a class="btn btn-dark" href="#early-access">Early access</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ HERO ============ -->
+  <div class="hero">
+    <div class="wrap hero-in">
+      <p class="positioning-badge"><span class="green-dot" aria-hidden="true"></span><span>India&rsquo;s first approval-first organic vibe marketing platform &mdash; built for solo founders</span></p>
+      <h1>Your customers are <span class="soft">already asking for help.</span></h1>
+      <p class="hero-sub">Describe your product once. Phonorix finds the people asking for it on <strong>Reddit, X and LinkedIn</strong>, drafts a helpful reply for each one, and <strong>nothing posts without your approval</strong>. Try it below &mdash; no signup.</p>
+    </div>
+  </div>
+
+  <!-- ============ 01 · DESCRIBE ============ -->
+  <div class="panel-zone">
+    <section class="panel" aria-labelledby="describe-title">
+      <div class="panel-head">
+        <span class="micro step-label">01 &mdash; Describe your product</span>
+        <span class="demo-tag">Demo &mdash; example posts</span>
+      </div>
+      <h2 id="describe-title">One line is enough.</h2>
+      <p class="lede">Say it the way you would to a friend. Phonorix reads for meaning, not keywords &mdash; someone can describe the problem in completely different words and still be found.</p>
+
+      <form id="describeForm" novalidate>
+        <div class="describe-field">
+          <label class="micro" for="productInput" style="display:block;margin-bottom:10px">Your product</label>
+          <textarea id="productInput" maxlength="200" rows="3" placeholder="A simple invoicing tool for solo freelancers&hellip;"></textarea>
+        </div>
+
+        <div class="examples" aria-label="Ready examples">
+          <span class="micro">Or try</span>
+          <button class="example-btn" type="button" data-example="invoice"><span class="dot"></span>Invoice tool</button>
+          <button class="example-btn" type="button" data-example="habit"><span class="dot"></span>Habit tracker</button>
+          <button class="example-btn" type="button" data-example="video"><span class="dot"></span>AI video tool</button>
+        </div>
+
+        <p class="form-note" id="describeNote" aria-live="polite"></p>
+
+        <div class="describe-foot">
+          <p class="trust">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#161613" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4.5"/></svg>
+            Nothing posts without your approval.
+          </p>
+          <button class="btn btn-dark" type="submit" id="findBtn">Find conversations
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <!-- ============ LAUNCH VIDEO ============ -->
+  <div class="panel-zone">
+    <section class="panel" aria-labelledby="video-title">
+      <div class="panel-head">
+        <span class="micro step-label">Watch it work &mdash; 30 seconds</span>
+      </div>
+      <h2 id="video-title">From asking to approved.</h2>
+      <p class="lede">One product line, three platforms, helpful drafts &mdash; and approval always stays with you.</p>
+
+      <div class="video-frame">
+        <!-- src sits on the video element itself, not a <source> child:
+             a source added or changed after parsing is ignored until
+             load() is called, which left the player blank on phones -->
+        <video id="launchVideo" controls preload="none" playsinline width="1920" height="1080"
+               src="/demo.mp4"
+               poster="/poster.jpg"
+               aria-label="Phonorix AI launch video: finding customers on Reddit, X and LinkedIn, drafting replies and approving them">
+          Your browser can&rsquo;t play this video.
+        </video>
+        <button class="video-play" id="videoPlay" type="button"
+                aria-label="Play the Phonorix AI launch video, 30 seconds">
+          <img src="/poster.jpg" alt="" />
+          <span class="play-disc" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+          </span>
+        </button>
+      </div>
+      <p class="video-note" id="videoNote" hidden>The video didn&rsquo;t load here &mdash; <a href="/demo.mp4">open the 30-second video directly</a>.</p>
+    </section>
+  </div>
+
+  <!-- ============ 02 · SCANNING ============ -->
+  <div class="panel-zone" id="scanZone" hidden>
+    <section class="panel wash reveal" id="scanPanel" aria-labelledby="scan-title">
+      <div class="panel-head">
+        <span class="micro step-label">02 &mdash; Scanning conversations</span>
+        <span class="demo-tag">Demo &mdash; example posts</span>
+      </div>
+      <h2 id="scan-title">Reading the places your customers already talk.</h2>
+
+      <div class="scan-stage" id="scanStage">
+        <span class="radar-sweep" aria-hidden="true"></span>
+        <div class="scan-pills" id="scanPills"></div>
+      </div>
+      <p class="scan-status" id="scanStatus" aria-live="polite"><span class="pulse" aria-hidden="true"></span><span id="scanStatusText">Starting the scan&hellip;</span></p>
+    </section>
+  </div>
+
+  <!-- ============ 03 · APPROVAL QUEUE ============ -->
+  <div class="panel-zone" id="queueZone" hidden>
+    <section class="panel reveal" id="queuePanel" aria-labelledby="queue-title">
+      <div class="panel-head">
+        <span class="micro step-label">03 &mdash; Your approval queue</span>
+        <span class="demo-tag">Demo &mdash; example posts</span>
+      </div>
+      <h2 id="queue-title">People asking. Drafts ready. You decide.</h2>
+      <p class="lede">The highlighted line is the buying intent &mdash; the exact words that say this person wants a solution like yours. Read the draft, change anything, then approve or reject.</p>
+
+      <div class="queue" id="queue"></div>
+
+      <p class="queue-foot">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>
+        <span>These are example posts written for this demo, so you can feel the flow. At launch, this queue fills with real conversations about your product.</span>
+      </p>
+    </section>
+  </div>
+
+  <!-- ============ EARLY ACCESS ============ -->
+  <div class="panel-zone" id="early-access">
+    <section class="panel wash cta-panel" aria-labelledby="cta-title">
+      <div class="panel-head">
+        <span class="micro step-label">Early access</span>
+        <span class="demo-tag">Demo form</span>
+      </div>
+      <h2 id="cta-title">Want real posts for your product?</h2>
+      <p class="lede">Join early access and be in the first group of solo founders Phonorix scans for. Organic only, no ads, and every reply still waits for your approval.</p>
+
+      <form class="email-form" id="emailForm" novalidate>
+        <label class="email-field">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>
+          <input id="emailInput" type="email" autocomplete="email" placeholder="you@yourproduct.com" aria-label="Your email address" />
+        </label>
+        <button class="btn btn-dark" type="submit">Join early access</button>
+      </form>
+      <p class="form-note" id="emailNote" aria-live="polite" style="text-align:center"></p>
+      <p class="cta-note" id="ctaNote">This demo form doesn&rsquo;t save or send anything yet &mdash; the real list opens at launch.</p>
+
+      <div class="cta-success" id="ctaSuccess" hidden>
+        <span class="tick" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+        </span>
+        <div>
+          <h3>That&rsquo;s the whole flow.</h3>
+          <p>Describe once, approve what sounds like you, skip the rest. This was a demo, so your address wasn&rsquo;t saved or sent anywhere &mdash; at launch, this same box joins the real early-access list.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+</main>
+
+<footer>
+  <div class="wrap foot-in">
+    <img src="/phonorix-logo.png" alt="phonorix ai" />
+    <p>One product. Every conversation.</p>
+    <p class="right">Demo &mdash; example posts, nothing here is posted anywhere.</p>
+  </div>
+</footer>

@@ -1,0 +1,143 @@
+import assert from "node:assert/strict";
+import { chromium } from "playwright-core";
+const b = await chromium.launch({
+  executablePath: process.env.CHROMIUM || "/usr/bin/chromium",
+});
+try {
+  const p = await b.newPage({
+    baseURL: process.env.TEST_URL ?? "http://localhost:3000",
+    viewport: { width: 320, height: 800 },
+  });
+  p.setDefaultTimeout(15000);
+  const click = (name) =>
+    p.getByRole("button", { name, exact: true }).first().click();
+  async function fits() {
+    assert(
+      await p.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+      p.url() + " width " + p.viewportSize().width,
+    );
+  }
+  for (const route of ["/", "/demo/", "/dashboard/", "/auth/"]) {
+    await p.goto(route);
+    if (route === "/" || route === "/demo/") {
+      assert.equal(
+        await p.locator("header nav a").last().getAttribute("href"),
+        "/demo/",
+      );
+      assert.deepEqual(
+        await p.locator("header a:not(.brand)").allTextContents(),
+        ["Home", "Demo", "Early access"],
+      );
+    }
+    for (const width of [1440, 1024, 768, 390, 360, 320]) {
+      await p.setViewportSize({ width, height: 840 });
+      await fits();
+    }
+  }
+  await p.goto("/");
+  await fits();
+  await p.getByLabel("Your product link").fill("A CRM for freelancers");
+  await click("Find my customers");
+  await p.getByText("Try the demo", { exact: false }).click();
+  await click("Invoice tool");
+  await p.locator("#queue .post-card.in").last().waitFor();
+  await fits();
+  assert(
+    await p
+      .locator("video")
+      .evaluate(
+        (v) => v.paused && v.controls && !v.autoplay && !v.textTracks.length,
+      ),
+  );
+  await click("Edit");
+  await p.locator(".draft textarea").fill("Updated");
+  await click("Save draft");
+  await click("Approve");
+
+  await p.getByRole("button", { name: "Reject", exact: true }).nth(1).click();
+  await click("Undo");
+  assert.equal(await p.locator(".is-approved .stamp").count(), 1);
+  assert.equal(await p.locator("article").count(), 3);
+  await fits();
+  await p.goto("/auth/");
+  await fits();
+  await p.getByText("Continue to demo dashboard").click();
+  await p.locator("article").first().waitFor();
+  await fits();
+  await click("Reddit");
+  await click("Edit");
+  await p.getByLabel("Edit draft").fill("Edited demo reply");
+  await click("Save draft");
+  await click("Approve");
+  await p.getByLabel("Status", { exact: true }).selectOption("Approved");
+  assert.equal(await p.locator("article").count(), 1);
+  await click("Undo");
+  await click("Clear filters");
+  await click("Reject");
+  await click("Undo");
+  await p.getByText("Edited demo reply").waitFor();
+  await click("Approve");
+  await p.getByLabel("Status", { exact: true }).selectOption("Posted");
+  await p.getByText("Nothing published").waitFor();
+  for (const name of [
+    "Launch Posts",
+    "Activity",
+    "Product",
+    "Settings",
+    "Approval Queue",
+  ]) {
+    await click("Toggle navigation");
+    await fits();
+    await click(name);
+    if (name === "Launch Posts") {
+      assert.equal(
+        new Set(await p.locator(".draft p").allTextContents()).size,
+        3,
+      );
+      await click("Reject");
+    }
+    if (name === "Activity") {
+      assert.deepEqual(
+        await p
+          .locator(".totals button")
+          .first()
+          .locator("b")
+          .allTextContents(),
+        ["4", "1", "1", "0"],
+      );
+      assert.equal(await p.locator(".metrics dd").count(), 30);
+      assert(
+        (await p.locator(".metrics dd").allTextContents()).every(
+          (x) => x === "—",
+        ),
+      );
+    }
+    if (name === "Product") {
+      for (const label of [
+        "Name",
+        "One-line description",
+        "Who it is for",
+        "Problem",
+      ])
+        await p.getByLabel(label, { exact: true }).fill("Sample");
+      await click("Generate marketing profile");
+      await p.getByRole("heading", { name: "Marketing profile" }).waitFor();
+    }
+    if (name === "Settings") {
+      await p.getByText(/Locked ON/).waitFor();
+      await p.getByRole("switch").first().click();
+      await p.getByRole("switch").last().click();
+    }
+    for (const width of [1440, 1024, 861, 768, 390, 360, 320]) {
+      await p.setViewportSize({ width, height: 840 });
+      await fits();
+    }
+  }
+  await p.getByText("Paused").waitFor();
+  assert.equal(await p.locator(".metrics").count(), 0);
+  console.log("Passed");
+} finally {
+  await b.close();
+}

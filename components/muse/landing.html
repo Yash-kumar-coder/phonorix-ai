@@ -1,0 +1,550 @@
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a class="brand" href="#top" aria-label="Phonorix AI home">
+      <img class="brand-mark" src="/phonorix-logo.png" alt="phonorix ai" />
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a href="#top" aria-current="page">Home</a>
+      <a href="/demo/">Demo</a>
+    </nav>
+    <a class="btn btn-cobalt" href="#early-access">Early access</a>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ============ 1 · HERO ============ -->
+  <div class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="kicker"><span class="dot"></span><span class="micro">Vibe coding built it · Now get it found</span></p>
+        <p class="positioning-badge"><span class="green-dot" aria-hidden="true"></span><span>India's first approval-first organic vibe marketing platform — built for solo founders.</span></p>
+        <h1>Describe your product. <span class="soft">We find your customers.</span></h1>
+        <p class="hero-sub">Right now, someone on Reddit or LinkedIn is asking for exactly what you built. Phonorix AI finds those threads, drafts a helpful reply in your voice, and <strong>posts only after you approve it</strong>.</p>
+
+        <form class="link-form" id="productForm" novalidate>
+          <label class="link-field">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9"/><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1"/></svg>
+            <input id="productInput" maxlength="200" type="text" inputmode="url" autocomplete="url" placeholder="yourproduct.com" aria-label="Your product link" />
+          </label>
+          <button class="btn btn-cobalt" type="submit">Find my customers
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+        </form>
+        <p class="form-note" id="productNote" aria-live="polite"></p>
+
+        <p class="trust">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#161613" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4.5"/></svg>
+          Nothing posts without your approval.
+        </p>
+
+        <div class="sources" aria-label="Communities we scan">
+          <span class="radar" aria-hidden="true"><span class="radar-sweep"></span></span>
+          <span class="micro">Scanning</span>
+          <span class="source-pill"><span class="chip reddit">r/</span>Reddit</span>
+          <span class="source-pill"><span class="chip linkedin">in</span>LinkedIn</span>
+          <span class="source-pill"><span class="chip ih">IH</span>Indie Hackers</span>
+          <span class="source-pill"><span class="chip ph">P</span>Product Hunt</span>
+          <span class="source-pill soon"><span class="chip x">X</span>X — coming soon</span>
+        </div>
+      </div>
+
+      <div class="hero-visual"><div aria-hidden="true" class="tile t0"><span class="badge b0" role="img" aria-label="Reddit"><svg viewBox="0 0 32 32" fill="white"><path stroke="white" stroke-width="1.5" fill="none" d="m16 13 2-7 6 1"></path><circle cx="24" cy="7" r="2.3"></circle><circle cx="6" cy="16" r="3.2"></circle><circle cx="26" cy="16" r="3.2"></circle><ellipse cx="16" cy="19" rx="11" ry="7.6"></ellipse><g fill="#ff4500"><circle cx="12" cy="18" r="1.7"></circle><circle cx="20" cy="18" r="1.7"></circle></g><path d="M12 22q4 3 8 0" fill="none" stroke="#ff4500" stroke-width="1.2"></path></svg></span></div><div aria-hidden="true" class="tile t1"><span class="badge b1" role="img" aria-label="X"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 2h6.2l5.2 7L19.5 2H22l-7.5 8.6L22.7 22h-6.2l-5.8-7.8L4 22H1.5l8.1-9.4zm3.3 1.7L17.4 20h2L7.3 3.7z"></path></svg></span></div><div aria-hidden="true" class="tile t2"><span class="badge b2" role="img" aria-label="LinkedIn">in</span></div>
+        <div class="approval" id="approvalCard">
+          <div class="approval-head">
+            <span class="live-dot"></span>
+            <span class="title">Approval queue</span>
+            <span class="micro">Example thread</span>
+          </div>
+          <div class="approval-body">
+            <div class="thread-meta">
+              <span class="chip reddit" id="srcChip">r/</span>
+              <span class="where" id="srcWhere">r/freelance</span>
+              <span id="srcWho">· u/solo_designer</span>
+              <span class="when" id="srcWhen">2h ago</span>
+            </div>
+            <p class="thread-title" id="threadTitle">Every invoicing tool is built for agencies. What do solo people use?</p>
+            <p class="thread-text" id="threadText"></p>
+
+            <div class="score-row" aria-hidden="true">
+              <div class="item">
+                <span class="micro">Relevance</span>
+                <span class="val" id="scoreVal">92%</span>
+                <span class="bar"><i id="scoreBar" style="--w:92%"></i></span>
+              </div>
+              <div class="item">
+                <span class="micro">Intent</span>
+                <span class="val" id="intentVal">Asking to buy</span>
+              </div>
+              <div class="item">
+                <span class="micro">Tone</span>
+                <span class="val" id="toneVal">Helpful, no pitch</span>
+              </div>
+            </div>
+
+            <div class="draft">
+              <span class="micro">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                Drafted reply · in your voice
+              </span>
+              <p id="draftText"></p>
+            </div>
+
+            <div class="approval-actions">
+              <button class="btn btn-quiet" type="button" id="rejectBtn">Reject</button>
+              <button class="btn btn-ghost" type="button" id="editBtn">Edit</button>
+              <span class="spacer"></span>
+              <button class="btn btn-cobalt" type="button" id="approveBtn">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+                <span id="approveLabel">Approve &amp; post</span>
+              </button>
+              <span class="stamp" id="stamp">Approved</span>
+            </div>
+          </div>
+        </div>
+        <p class="hero-caption">The highlighted line is the buying intent. You read it, you decide, one tap posts it.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 2 · THE PROBLEM ============ -->
+  <section id="problem">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="micro">01 — The problem</span>
+          <h2>Building got easy.<br/>Being found didn&rsquo;t.</h2>
+        </div>
+        <p class="lede">You can ship a product in a weekend now. Finding the first hundred people who need it still takes months — and most founders quit in that gap.</p>
+      </div>
+
+      <div class="problem-grid">
+        <div class="pain">
+          <div class="pain-row">
+            <span class="n">01</span>
+            <div>
+              <h3>Ads burn money before you have any</h3>
+              <p>Cold ads ask strangers to care. You pay for every click, most people scroll past, and the budget dies before the product gets a fair chance.</p>
+            </div>
+          </div>
+          <div class="pain-row">
+            <span class="n">02</span>
+            <div>
+              <h3>Posting everywhere by hand eats the day</h3>
+              <p>Reddit wants a story, LinkedIn wants a lesson, every community has its own rules. Doing it properly is a full-time job you never signed up for.</p>
+            </div>
+          </div>
+          <div class="pain-row">
+            <span class="n">03</span>
+            <div>
+              <h3>The right threads expire in hours</h3>
+              <p>Someone asks for your exact solution, forty people reply, and by the time you see it three days later the conversation is over.</p>
+            </div>
+          </div>
+          <div class="pain-row">
+            <span class="n">04</span>
+            <div>
+              <h3>One wrong post and the account is banned</h3>
+              <p>Drop a link in the wrong subreddit and moderators remove it — or ban you. Self-promotion done carelessly costs more than silence.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="scattered" aria-label="Example threads founders miss">
+          <article class="post-card">
+            <div class="thread-meta"><span class="chip reddit">r/</span><span class="where">r/SaaS</span><span>· u/indie_maker</span><span class="when">3d ago</span></div>
+            <p class="thread-text" style="margin-top:10px">Our current tool doubled its price again. <mark class="intent">Is there a simpler alternative</mark> for a two-person team? We need to switch this week.</p>
+            <div class="foot"><span>41 replies</span><span>Thread closed</span><span class="missed">Missed</span></div>
+          </article>
+          <article class="post-card">
+            <div class="thread-meta"><span class="chip linkedin">in</span><span class="where">LinkedIn</span><span>· Operations consultant</span><span class="when">5d ago</span></div>
+            <p class="thread-text" style="margin-top:10px">A client asked me today for a dead-simple invoicing tool. No accounting suite, no team seats. <mark class="intent">What are people actually using?</mark></p>
+            <div class="foot"><span>28 comments</span><span>Answer already chosen</span><span class="missed">Missed</span></div>
+          </article>
+          <article class="post-card">
+            <div class="thread-meta"><span class="chip ih">IH</span><span class="where">Indie Hackers</span><span>· Founder post</span><span class="when">1w ago</span></div>
+            <p class="thread-text" style="margin-top:10px">I keep losing evenings to manual follow-ups. <mark class="intent">Happy to pay for something</mark> that just handles the reminders for me.</p>
+            <div class="foot"><span>19 replies</span><span>Buried in the feed</span><span class="missed">Missed</span></div>
+          </article>
+          <p class="scattered-caption">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <span>The demand already exists. It is just scattered across thousands of threads no founder has time to read.</span>
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3 · THE SOLUTION ============ -->
+  <section id="solution" class="solution">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="micro">02 — The solution we built</span>
+          <h2>One description.<br/>A queue of people already asking.</h2>
+        </div>
+        <p class="lede">Describe your product once. The platform reads the communities for you, keeps only the threads where someone wants a solution like yours, and writes the first draft.</p>
+      </div>
+
+      <div class="pipeline">
+        <div class="pipe-card">
+          <span class="micro">Your product</span>
+          <div class="describe-box">A simple invoicing tool for solo freelancers. Send an invoice, share a payment link, reminders go out on their own.<span class="caret"></span></div>
+          <div class="understood">
+            <span class="micro">Understood</span>
+            <div class="tags"><span>Solo freelancers</span><span>Invoicing</span><span>Payment links</span><span>Auto reminders</span></div>
+          </div>
+          <p class="hint">Paste your link and we read the site ourselves — or describe it in plain words, like you would to a friend.</p>
+        </div>
+
+        <div class="pipe-arrow" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </div>
+
+        <div class="pipe-card">
+          <span class="micro">Scanning communities</span>
+          <div class="scan-list">
+            <div class="scan-sweep"></div>
+            <div class="scan-row"><span class="chip reddit">r/</span>Reddit<span class="pulse"></span><span class="state">Reading</span></div>
+            <div class="scan-row"><span class="chip linkedin">in</span>LinkedIn<span class="pulse"></span><span class="state">Reading</span></div>
+            <div class="scan-row"><span class="chip ih">IH</span>Indie Hackers<span class="pulse"></span><span class="state">Reading</span></div>
+            <div class="scan-row"><span class="chip ph">P</span>Product Hunt<span class="pulse"></span><span class="state">Reading</span></div>
+          </div>
+          <p class="hint">It reads for meaning, not keywords — someone can describe the problem in completely different words and still be found.</p>
+        </div>
+
+        <div class="pipe-arrow" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </div>
+
+        <div class="pipe-card">
+          <span class="micro">Your approval queue</span>
+          <div class="queue-item">
+            <div class="top"><span class="chip reddit">r/</span><b>r/freelance</b><span>2h ago</span><span class="score">92%</span></div>
+            <p>I just need <mark class="intent">something simple to send an invoice and get paid</mark> — any recommendations?</p>
+            <div class="queue-actions">
+              <span class="btn btn-cobalt">Approve</span>
+              <span class="btn btn-dark-ghost">Edit</span>
+              <span class="btn btn-dark-ghost">Reject</span>
+            </div>
+          </div>
+          <div class="queue-item">
+            <div class="top"><span class="chip linkedin">in</span><b>LinkedIn</b><span>4h ago</span><span class="score">87%</span></div>
+            <p>No accounting suite, no team seats. <mark class="intent">What are people actually using?</mark></p>
+          </div>
+          <p class="hint">Every match arrives with a drafted reply. Nothing goes out until you tap Approve.</p>
+        </div>
+      </div>
+
+      <div class="principles">
+        <div class="principle">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5c-1.5 0-3-.4-4.2-1.1L3 20l1.1-5.3A8.5 8.5 0 1 1 21 11.5z"/></svg>
+          <h3>Helpful first, product second</h3>
+          <p>Replies answer the person&rsquo;s actual question before your product is ever mentioned. That is why they read like a founder helping, not an ad.</p>
+        </div>
+        <div class="principle">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5v-15z"/><path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20"/></svg>
+          <h3>Every community&rsquo;s rules, known</h3>
+          <p>Where self-promotion is allowed, where only a helpful reply works, how often posting is safe — checked before a draft ever reaches you.</p>
+        </div>
+        <div class="principle">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6l7-3z"/><path d="M9 12l2 2 4-4.5"/></svg>
+          <h3>You approve everything</h3>
+          <p>No blind auto-posting, ever. You see the thread, the intent, and the exact words — then Approve, Edit, or Reject in one tap.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4 · WHAT WE PROVIDE ============ -->
+  <section id="provide">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="micro">03 — What we provide</span>
+          <h2>Everything between<br/>&ldquo;shipped&rdquo; and &ldquo;found&rdquo;.</h2>
+        </div>
+        <p class="lede">Not a content generator and not a spam bot. A distribution agent that finds real demand and helps you answer it well.</p>
+      </div>
+
+      <div class="bento">
+        <article class="feature f-find">
+          <h3>Intent-post finding</h3>
+          <p>Threads where someone is asking for a solution, comparing options, or fed up with a competitor — pulled from every community into one place.</p>
+          <div class="visual">
+            <div class="mini-thread">
+              <span class="chip reddit">r/</span>
+              <div class="body"><p class="where"><b>r/freelance</b> · 2h ago</p><p class="text">I just need <mark class="intent">something simple to send an invoice and get paid</mark></p></div>
+              <span class="rel">92%</span>
+            </div>
+            <div class="mini-thread">
+              <span class="chip reddit">r/</span>
+              <div class="body"><p class="where"><b>r/SaaS</b> · 5h ago</p><p class="text">Price doubled again. <mark class="intent">Is there a simpler alternative</mark> for a two-person team?</p></div>
+              <span class="rel">88%</span>
+            </div>
+            <div class="mini-thread">
+              <span class="chip linkedin">in</span>
+              <div class="body"><p class="where"><b>LinkedIn</b> · 8h ago</p><p class="text">No accounting suite, no team seats. <mark class="intent">What are people actually using?</mark></p></div>
+              <span class="rel">84%</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature f-score">
+          <h3>Intent scoring</h3>
+          <p>Every thread is scored on how badly the person wants a solution, so the warmest conversations sit at the top.</p>
+          <div class="visual">
+            <div class="score-line">
+              <div class="row"><b>Asking to buy</b><span>&ldquo;any recommendations?&rdquo;</span><span class="num">92</span></div>
+              <div class="bar"><i style="width:92%"></i></div>
+            </div>
+            <div class="score-line">
+              <div class="row"><b>Comparing options</b><span>&ldquo;X vs Y?&rdquo;</span><span class="num">74</span></div>
+              <div class="bar"><i style="width:74%"></i></div>
+            </div>
+            <div class="score-line dim">
+              <div class="row"><b>Just chatting</b><span>filtered out</span><span class="num">31</span></div>
+              <div class="bar"><i style="width:31%"></i></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature f-draft">
+          <h3>Human-sounding reply drafts</h3>
+          <p>Written for that specific thread, in that community&rsquo;s tone. If it reads like an ad, it never reaches your queue.</p>
+          <div class="visual">
+            <div class="draft-snippet">
+              <span class="micro">Draft · r/freelance</span>
+              For solo work the checklist is short: invoice, payment link, automatic reminder. That narrow thing is exactly what I built after quitting the agency tools — happy to share it if useful.
+            </div>
+            <div class="tone-tags"><span>Answers first</span><span>No link drop</span><span>Your voice</span></div>
+          </div>
+        </article>
+
+        <article class="feature f-rules">
+          <h3>Community-rule notes</h3>
+          <p>The reason most founders get banned is not the product — it is posting the right thing in the wrong place. We check first.</p>
+          <div class="visual">
+            <div class="rule-row">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#161613" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+              <p><b>r/SideProject</b> <span>— founder stories welcome, lead with what you learned</span></p>
+              <span class="missed tag">Post OK</span>
+            </div>
+            <div class="rule-row">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#161613" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+              <p><b>r/freelance</b> <span>— helpful replies only, disclose it is yours</span></p>
+              <span class="missed tag">Reply only</span>
+            </div>
+            <div class="rule-row">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9A9890" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>
+              <p><b>Strict no-promo communities</b> <span>— skipped entirely, your account stays safe</span></p>
+              <span class="missed tag">Skipped</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="feature f-queue">
+          <h3>Approval queue</h3>
+          <p>One calm list. Read the thread, read the draft, decide in seconds.</p>
+          <div class="visual queue-mini">
+            <div class="q active"><span class="chip reddit">r/</span><span class="t">What do solo people use?</span><span class="s">Review</span></div>
+            <div class="q"><span class="chip linkedin">in</span><span class="t">Dead-simple invoicing tool?</span><span class="s">Waiting</span></div>
+            <div class="q"><span class="chip ih">IH</span><span class="t">Manual follow-ups are eating…</span><span class="s">Waiting</span></div>
+            <div class="q"><span class="chip ph">P</span><span class="t">Launching invoicing for one</span><span class="s">Waiting</span></div>
+          </div>
+        </article>
+
+        <article class="feature f-launch">
+          <h3>Launch posts per community</h3>
+          <p>One description becomes a different post for each place — never copy-pasted.</p>
+          <div class="visual launch-rows">
+            <div class="launch-row"><span class="chip reddit">r/</span><p><b>Reddit</b> <span>— the story of why you built it</span></p></div>
+            <div class="launch-row"><span class="chip linkedin">in</span><p><b>LinkedIn</b> <span>— the lesson, professionally told</span></p></div>
+            <div class="launch-row"><span class="chip ih">IH</span><p><b>Indie Hackers</b> <span>— founder to founder, numbers and all</span></p></div>
+            <div class="launch-row"><span class="chip ph">P</span><p><b>Product Hunt</b> <span>— a launch page people can judge in seconds</span></p></div>
+          </div>
+        </article>
+
+        <article class="feature f-activity">
+          <h3>Activity tracking</h3>
+          <p>See what posted, who replied, and which threads actually sent people to your product.</p>
+          <div class="visual activity-feed">
+            <div class="act"><span class="pt"></span><p>New reply <span>on your r/freelance answer</span></p><span class="when">12m</span></div>
+            <div class="act"><span class="pt"></span><p>Reply posted <span>· LinkedIn, approved by you</span></p><span class="when">1h</span></div>
+            <div class="act"><span class="pt hollow"></span><p>Thread opened <span>· Indie Hackers</span></p><span class="when">3h</span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5 · HOW TO USE ============ -->
+  <section id="how" class="how">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <span class="micro">04 — How to use</span>
+          <h2>Four steps.<br/>Minutes a day.</h2>
+        </div>
+        <p class="lede">You do the describing and the deciding. The reading, matching, and first drafts happen without you.</p>
+      </div>
+
+      <div class="steps">
+        <article class="step">
+          <div class="step-visual" aria-hidden="true">
+            <div class="sv-link">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9"/><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1"/></svg>
+              <span class="sv-typed">yourproduct.com</span>
+            </div>
+            <div class="sv-lines"><i></i><i></i><i></i></div>
+            <p class="sv-read">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#161613" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5L19.5 7"/></svg>
+              Product understood — who it is for, what it fixes
+            </p>
+          </div>
+          <div class="step-body">
+            <span class="num">STEP 01</span>
+            <h3>Paste your link, or just describe it</h3>
+            <p>Drop your product URL and we read the site ourselves. No site yet? Two plain sentences are enough.</p>
+          </div>
+        </article>
+
+        <article class="step">
+          <div class="step-visual" aria-hidden="true">
+            <div class="sv-scan">
+              <div class="sv-sweep"></div>
+              <div class="sv-thread"><span class="chip reddit">r/</span><span class="t">Weekly wins — what shipped?</span></div>
+              <div class="sv-thread hit"><span class="chip reddit">r/</span><span class="t">Simple invoicing, solo only?</span></div>
+              <div class="sv-thread"><span class="chip linkedin">in</span><span class="t">Five lessons from our rebrand</span></div>
+              <div class="sv-thread"><span class="chip ih">IH</span><span class="t">Pricing a lifetime deal?</span></div>
+            </div>
+          </div>
+          <div class="step-body">
+            <span class="num">STEP 02</span>
+            <h3>We scan the communities</h3>
+            <p>Reddit, LinkedIn, Indie Hackers, and Product Hunt — read continuously, kept only when someone wants what you built.</p>
+          </div>
+        </article>
+
+        <article class="step">
+          <div class="step-visual" aria-hidden="true">
+            <div class="sv-draft">For solo work the checklist is short: invoice, payment link, automatic reminder. That is exactly what I built — happy to share it if useful.</div>
+            <div class="sv-actions">
+              <span class="btn btn-ghost">Edit</span>
+              <span class="btn btn-cobalt sv-approve">Approve</span>
+              <span class="sv-stamp">Approved</span>
+            </div>
+          </div>
+          <div class="step-body">
+            <span class="num">STEP 03</span>
+            <h3>Approve, edit, or reject</h3>
+            <p>Each match lands in your queue with the thread, the intent score, and a drafted reply. You always have the final word.</p>
+          </div>
+        </article>
+
+        <article class="step">
+          <div class="step-visual" aria-hidden="true">
+            <svg class="sv-chart" viewBox="0 0 240 74" fill="none" aria-hidden="true">
+              <path d="M0 18h240M0 38h240M0 58h240" stroke="#E6E3DB" stroke-width="1"/>
+              <path class="line-path" d="M4 64 C36 60 52 52 78 54 C104 56 118 40 146 36 C174 32 196 18 236 10" stroke="#161613" stroke-width="2.2" stroke-linecap="round"/>
+              <circle cx="146" cy="36" r="3.4" fill="#F7F6F2" stroke="#161613" stroke-width="2"/>
+              <circle cx="236" cy="10" r="3.4" fill="#161613"/>
+            </svg>
+            <div class="sv-notify">
+              <span class="chip reddit">r/</span>
+              <p>New reply <span>· &ldquo;this is exactly what I needed&rdquo;</span></p>
+            </div>
+          </div>
+          <div class="step-body">
+            <span class="num">STEP 04</span>
+            <h3>It posts. You track what happens</h3>
+            <p>Approved replies go out within safe limits, and Activity shows the responses and clicks each thread brings.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6 · FAQ ============ -->
+  <section id="faq">
+    <div class="wrap faq-grid">
+      <div class="faq-side">
+        <span class="micro">05 — FAQ</span>
+        <h2>The honest<br/>answers.</h2>
+        <p>Distribution tools have earned a bad name by spamming. Here is exactly how this one behaves — and where its limits are.</p>
+      </div>
+
+      <div class="faq-list">
+        <details open>
+          <summary>Will it post by itself?
+            <span class="plus"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+          </summary>
+          <p class="answer"><b>No. Approval comes first, always.</b> The platform finds the thread and drafts the reply, but nothing is posted, commented, or messaged until you read it and tap Approve. You can edit every word or reject it outright.</p>
+        </details>
+        <details>
+          <summary>Will my account get banned?
+            <span class="plus"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+          </summary>
+          <p class="answer">That is the risk we designed around. <b>Every community&rsquo;s rules are checked before a draft reaches you</b>, strict no-promotion spaces are skipped, daily limits keep your activity human, and replies answer the question first with your product disclosed honestly. No tool can promise zero risk — this one is built to behave the way a careful founder would.</p>
+        </details>
+        <details>
+          <summary>How does LinkedIn work?
+            <span class="plus"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+          </summary>
+          <p class="answer">In <b>assisted mode</b>. LinkedIn does not officially allow automated comments or messages, so we do not pretend otherwise: the platform finds the post and drafts your reply, and you post it yourself in one tap. On Reddit, where an official API exists, approved replies can post directly.</p>
+        </details>
+        <details>
+          <summary>Which platforms are covered?
+            <span class="plus"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+          </summary>
+          <p class="answer"><b>Reddit, LinkedIn, Indie Hackers, and Product Hunt</b> at launch. X is coming soon — its API is expensive, and we would rather label it honestly than list a logo we cannot deliver yet.</p>
+        </details>
+        <details>
+          <summary>What happens to my data?
+            <span class="plus"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>
+          </summary>
+          <p class="answer">Your product description is used for one thing: <b>matching you to relevant threads and drafting your replies</b>. It is not sold, not shared with other founders, and not used to promote anyone else&rsquo;s product. Delete your product and its data goes with it.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 7 · CTA + FOOTER ============ -->
+  <div class="cta" id="early-access">
+    <div class="wrap">
+      <div class="cta-panel">
+        <div>
+          <span class="micro">06 — Early access</span>
+          <h2>Find your first 100 customers.</h2>
+          <p class="sub">They are already out there, asking for what you built — in threads you do not have time to read. Be in the first group that stops missing them.</p>
+        </div>
+        <div>
+          <form class="email-form" id="emailForm" novalidate>
+            <label class="link-field">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/></svg>
+              <input id="emailInput" type="email" autocomplete="email" placeholder="you@yourproduct.com" aria-label="Email address" />
+            </label>
+            <button class="btn btn-cobalt" type="submit" id="emailBtn">Get early access</button>
+          </form>
+          <p class="cta-note" id="emailNote" aria-live="polite">One email when your seat opens. No newsletter, no spam — that would be off-brand.</p>
+        </div>
+      </div>
+
+      <footer>
+        <div class="footer-in">
+          <a class="brand" href="#top" aria-label="Back to top">
+            <img class="brand-mark" src="/phonorix-logo.png" alt="phonorix ai" />
+          </a>
+          <span class="tag">Describe your product. We find your customers.</span>
+          <nav aria-label="Footer">
+            <a href="#top">Home</a>
+            <a href="#early-access">Early access</a>
+          </nav>
+          <p class="footer-positioning"><span class="green-dot" aria-hidden="true"></span><span>India's first approval-first organic vibe marketing platform — built for solo founders.</span></p>
+          <p class="copy">© 2026 Phonorix AI · Built for founders who would rather help than spam. Example threads shown for illustration.</p>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+</main>

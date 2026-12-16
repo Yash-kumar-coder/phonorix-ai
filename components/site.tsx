@@ -1,0 +1,844 @@
+"use client";
+/* eslint-disable @next/next/no-html-link-for-pages -- Full navigation resets the standalone Muse pages and their animation loops. */
+import "../app/style.css";
+import Image from "next/image";
+import Link from "next/link";
+import { useState } from "react";
+import { motion, MotionConfig } from "motion/react";
+import {
+  ArrowRight,
+  ArrowLeft,
+  ListFilter,
+  RotateCcw,
+  ChevronDown,
+  Eye,
+  Heart,
+  MessageCircle,
+  Share2,
+  MousePointerClick,
+  Menu,
+  Radio,
+  Check,
+  X,
+  Pencil,
+  ShieldCheck,
+  Sparkles,
+  LockKeyhole,
+  Inbox,
+  Rocket,
+  ChartColumn,
+  Package,
+  Settings,
+} from "lucide-react";
+import { Button } from "./ui/button";
+import { examples, scan, platforms } from "../lib/scanner";
+
+function Logo() {
+  return (
+    <a href="/" className="logo" aria-label="phonorix ai">
+      <Image
+        src="/phonorix-logo.png"
+        width={113}
+        height={46}
+        alt="phonorix ai"
+        unoptimized
+      />{" "}
+    </a>
+  );
+}
+function Header() {
+  return (
+    <header>
+      <Logo />
+      <nav>
+        <a href="/">Home</a>
+        <a href="/demo/">Demo</a>
+        <Button asChild>
+          <a href="/#early-access">
+            Early access <ArrowRight />
+          </a>
+        </Button>
+      </nav>
+    </header>
+  );
+}
+function Badge({ i }: { i: number }) {
+  return (
+    <span className={"badge b" + i} role="img" aria-label={platforms[i]}>
+      {i === 2 ? (
+        "in"
+      ) : i === 1 ? (
+        <svg viewBox="0 0 24 24" fill="currentColor">
+          <path d="M2 2h6.2l5.2 7L19.5 2H22l-7.5 8.6L22.7 22h-6.2l-5.8-7.8L4 22H1.5l8.1-9.4zm3.3 1.7L17.4 20h2L7.3 3.7z" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 32 32" fill="white">
+          <path
+            stroke="white"
+            strokeWidth="1.5"
+            fill="none"
+            d="m16 13 2-7 6 1"
+          />
+          <circle cx="24" cy="7" r="2.3" />
+          <circle cx="6" cy="16" r="3.2" />
+          <circle cx="26" cy="16" r="3.2" />
+          <ellipse cx="16" cy="19" rx="11" ry="7.6" />
+          <g fill="#ff4500">
+            <circle cx="12" cy="18" r="1.7" />
+            <circle cx="20" cy="18" r="1.7" />
+          </g>
+          <path
+            d="M12 22q4 3 8 0"
+            fill="none"
+            stroke="#ff4500"
+            strokeWidth="1.2"
+          />
+        </svg>
+      )}
+    </span>
+  );
+}
+type Item = ReturnType<typeof scan>[number] & {
+  status?: "Approved" | "Rejected";
+  edit?: string;
+  launch?: boolean;
+};
+const tabs = [
+  "Approval Queue",
+  "Launch Posts",
+  "Activity",
+  "Product",
+  "Settings",
+];
+const fields = [
+  "Name",
+  "One-line description",
+  "Who it is for",
+  "Problem",
+  "URL",
+  "Competitors",
+  "Keywords",
+];
+const sample = [
+  examples[0],
+  "Simple invoices and payment reminders",
+  "Solo freelancers",
+  "Chasing overdue payments",
+  "",
+  "",
+  "invoicing, payment reminders",
+];
+const metrics = ["Views", "Likes", "Comments", "Shares", "Link clicks"];
+const states = [
+  "All statuses",
+  "Needs approval",
+  "Approved",
+  "Rejected",
+  "Posted",
+];
+function Metrics() {
+  return (
+    <dl className="metrics" aria-label="Post metrics unavailable">
+      {metrics.map((name, i) => {
+        const Icon = [Eye, Heart, MessageCircle, Share2, MousePointerClick][i];
+        return (
+          <div key={name}>
+            <dt>
+              <Icon />
+              {name}
+            </dt>
+            <dd>—</dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+function Card({
+  item,
+  update,
+  busy,
+  showMetrics,
+}: {
+  item: Item;
+  update: (x: Item) => void;
+  busy: boolean;
+  showMetrics: boolean;
+}) {
+  const i = platforms.indexOf(item.platform);
+  const score = [
+    /\?/.test(item.question),
+    /any|what|how|can|recommend|has anyone/i.test(item.question),
+    /tool|app|tracker|editor|solution|payment|habit|clip/i.test(item.question),
+  ].filter(Boolean).length;
+  const undo = (
+    <Button
+      variant="ghost"
+      onClick={() => update({ ...item, status: undefined })}
+    >
+      <RotateCcw />
+      Undo
+    </Button>
+  );
+  return (
+    <motion.article
+      layout="position"
+      transition={{ type: "spring", stiffness: 300, damping: 30 }}
+    >
+      <div className="source row">
+        <Badge i={i} />
+        <strong>{item.platform}</strong>
+        <span>
+          {item.launch
+            ? ["r/SideProject", "Short post", "Professional update"][i]
+            : item.source}
+        </span>
+        {item.status === "Rejected" ? (
+          <>
+            <b role="status">Rejected</b>
+            {undo}
+          </>
+        ) : item.launch ? (
+          <small className="right">
+            {i === 2 ? "Assisted mode" : "Launch draft"}
+          </small>
+        ) : (
+          <span
+            className="score"
+            title="One point each for a question, a request phrase and a specific need"
+          >
+            <ChartColumn />
+            {score === 3 ? "High intent" : "Intent score"} · {score}/3
+          </span>
+        )}
+      </div>
+      {item.status !== "Rejected" && (
+        <div className="content">
+          {!item.launch && (
+            <p className="question">
+              <mark>{item.question}</mark> {item.context}
+            </p>
+          )}
+          <p className="rule">
+            <ShieldCheck />
+            <span>
+              <b>Community rule</b> · {item.rule}
+            </span>
+          </p>
+          <div className="draft">
+            <small>
+              <Sparkles />
+              {item.launch ? "Launch post" : "Drafted reply"} · in your voice
+            </small>
+            {item.edit !== undefined ? (
+              <textarea
+                autoFocus
+                maxLength={1500}
+                rows={5}
+                aria-label="Edit draft"
+                value={item.edit}
+                onChange={(e) => update({ ...item, edit: e.target.value })}
+              />
+            ) : (
+              <p>{item.reply || "Drafting…"}</p>
+            )}
+          </div>
+          <div className="actions row">
+            {item.status === "Approved" ? (
+              <>
+                <motion.strong
+                  role="status"
+                  className="stamp"
+                  initial={{ scale: 1.25 }}
+                  animate={{ scale: 1, rotate: -4 }}
+                >
+                  <Check />
+                  Approved
+                </motion.strong>
+                <span>Demo only · Nothing posted</span>
+                {undo}
+              </>
+            ) : item.edit !== undefined ? (
+              <>
+                <Button
+                  variant="ghost"
+                  onClick={() => update({ ...item, edit: undefined })}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  disabled={!item.edit.trim()}
+                  onClick={() =>
+                    update({
+                      ...item,
+                      reply: item.edit!.trim(),
+                      edit: undefined,
+                    })
+                  }
+                >
+                  Save draft
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => update({ ...item, status: "Rejected" })}
+                >
+                  <X />
+                  Reject
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => update({ ...item, edit: item.reply })}
+                >
+                  <Pencil />
+                  Edit
+                </Button>
+                <Button
+                  disabled={busy}
+                  onClick={() => update({ ...item, status: "Approved" })}
+                >
+                  <Check />
+                  Approve
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      {showMetrics && item.status !== "Rejected" && <Metrics />}
+    </motion.article>
+  );
+}
+function Activity({ items }: { items: Item[] }) {
+  const [platform, set] = useState("All");
+  const visible = items.filter(
+    (x) => platform === "All" || x.platform === platform,
+  );
+  return (
+    <>
+      <section>
+        <h2>Review totals</h2>
+        <p>Based on decisions in this demo session.</p>
+        <div className="totals">
+          {["All", ...platforms].map((name, i) => {
+            const rows = items.filter((x) => !i || x.platform === name);
+            return (
+              <button
+                key={name}
+                aria-pressed={platform === name}
+                onClick={() => set(name)}
+              >
+                <span>
+                  {i > 0 && <Badge i={i - 1} />}
+                  {i ? name : "All platforms"}
+                </span>
+                {["Needs approval", "Approved", "Rejected", "Posted"].map(
+                  (s) => (
+                    <span key={s}>
+                      {s}
+                      <b>
+                        {
+                          rows.filter(
+                            (x) => (x.status || "Needs approval") === s,
+                          ).length
+                        }
+                      </b>
+                    </span>
+                  ),
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+      <section>
+        <h2>Post performance</h2>
+        <p>
+          No live posts or connected accounts. A dash means the platform has
+          supplied no data.
+        </p>
+        {visible.map((x) => (
+          <div className="record" key={x.platform + !!x.launch}>
+            <div className="row">
+              <Badge i={platforms.indexOf(x.platform)} />
+              <strong>{x.platform}</strong>
+              <small>
+                {x.launch ? "Launch post" : "Reply"} ·{" "}
+                {x.status || "Needs approval"}
+              </small>
+            </div>
+            <p>{x.launch ? x.reply : x.question}</p>
+            <Metrics />
+          </div>
+        ))}
+      </section>
+    </>
+  );
+}
+function launchesFor(profile: string[]): Item[] {
+  const [name, description, audience, problem] = profile;
+  return scan(name).map((x, i) => ({
+    ...x,
+    launch: true,
+    rule: [
+      "Share your build story and ask for feedback. Check the thread rules before linking.",
+      "Keep it short. Avoid unsolicited tags and repeated promotion.",
+      x.rule,
+    ][i],
+    reply: [
+      "I kept hearing about the same problem from " +
+        audience +
+        ": " +
+        problem +
+        ". That’s why I built " +
+        name +
+        ". The idea is simple: " +
+        description +
+        ". How are you handling this today?",
+      "Just launched " +
+        name +
+        " for " +
+        audience +
+        " — " +
+        description +
+        ". What would make it useful to you?",
+      "I’m introducing " +
+        name +
+        ", built for " +
+        audience +
+        ". Our focus is helping people with " +
+        problem +
+        ". " +
+        description +
+        ". I’d welcome feedback from anyone working through this challenge.",
+    ][i].replace(/\.\./g, "."),
+  }));
+}
+function Workspace() {
+  const [tab, select] = useState(0),
+    [menu, toggle] = useState(false),
+    [profile, generate] = useState(sample),
+    [items, setItems] = useState<Item[]>(() => scan(sample[0])),
+    [launches, setLaunches] = useState<Item[]>(() => launchesFor(sample)),
+    [filter, filterBy] = useState("All"),
+    [status, setStatus] = useState(states[0]),
+    [error, warn] = useState(""),
+    [busy, setBusy] = useState(false),
+    [paused, pause] = useState(false),
+    [showMetrics, show] = useState(true),
+    [saved, save] = useState(false);
+  async function start(p: string) {
+    warn("");
+    const results = scan(p);
+    setItems(results.map((x) => ({ ...x, reply: "" })));
+    setBusy(true);
+    try {
+      const { simulateReadableStream } = await import("ai");
+      await Promise.all(
+        results.map(async (item, i) => {
+          const reader = simulateReadableStream({
+            chunks: item.reply.split(/(?<= )/),
+            chunkDelayInMs: 32,
+          }).getReader();
+          while (true) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            setItems((old) =>
+              old.map((x, j) =>
+                i === j ? { ...x, reply: x.reply + chunk.value } : x,
+              ),
+            );
+          }
+        }),
+      );
+    } catch {
+      setItems(results);
+      warn("Streaming unavailable. Showing complete demo drafts.");
+    }
+    setBusy(false);
+  }
+  const launch = tab === 1,
+    list = launch ? launches : items;
+  const visible = list.filter(
+    (x) =>
+      (filter === "All" || x.platform === filter) &&
+      (status === states[0] || status === (x.status || "Needs approval")),
+  );
+  const pending = items.filter((x) => !x.status).length;
+  function go(i: number) {
+    select(i);
+    toggle(false);
+    filterBy("All");
+    setStatus(states[0]);
+    window.scrollTo(0, 0);
+  }
+  return (
+    <div className="dashboard">
+      <aside>
+        <div className="brandline">
+          <Logo />
+          <Button
+            className="menu"
+            aria-label="Toggle navigation"
+            aria-expanded={menu}
+            variant="outline"
+            onClick={() => toggle(!menu)}
+          >
+            {menu ? <X /> : <Menu />}
+          </Button>
+        </div>
+        <nav aria-label="Dashboard" className={menu ? "open" : ""}>
+          <small>Workspace</small>
+          {tabs.map((name, i) => {
+            const Icon = [Inbox, Rocket, ChartColumn, Package, Settings][i];
+            return (
+              <Button
+                key={name}
+                aria-label={name}
+                aria-current={tab === i ? "page" : undefined}
+                variant={tab === i ? "default" : "ghost"}
+                onClick={() => go(i)}
+              >
+                <Icon />
+                {name}
+                {i === 0 && <span>{pending}</span>}
+              </Button>
+            );
+          })}
+        </nav>
+        <div className="bottom">
+          <button onClick={() => go(3)}>
+            <Package />
+            <span>
+              <small>Product</small>
+              {profile[0]}
+            </span>
+          </button>
+          <a href="/">
+            <ArrowLeft />
+            Back to home
+          </a>
+        </div>
+      </aside>
+      <main>
+        <div className="top">
+          <div className="row">
+            <span className={paused ? "radar paused" : "radar"}>
+              <Radio />
+              {paused ? "Paused" : "Scanning"}
+            </span>
+            <div className="row networks">
+              {platforms.map((name, i) => (
+                <Badge key={name} i={i} />
+              ))}
+            </div>
+          </div>
+          <small className="tag">Demo data</small>
+        </div>
+        <div className="workspace">
+          <h1>{tabs[tab]}</h1>
+          <p className="intro">
+            {
+              [
+                "Review conversations and decide which replies sound like you.",
+                "Introduce your product in the voice of each community.",
+                "Track your reviews and see what each platform reports.",
+                "Describe your product once to shape the queue and launch drafts.",
+                "Control your demo workspace and review the publishing rules.",
+              ][tab]
+            }
+          </p>
+          {tab < 2 && (
+            <>
+              <div className="filters">
+                <div role="group" aria-label="Platform">
+                  {["All", ...platforms].map((name, i) => (
+                    <Button
+                      key={name}
+                      aria-label={name}
+                      aria-pressed={filter === name}
+                      variant={filter === name ? "default" : "ghost"}
+                      onClick={() => filterBy(name)}
+                    >
+                      {i > 0 && <Badge i={i - 1} />}
+                      {name}
+                    </Button>
+                  ))}
+                </div>
+                <label className="select">
+                  <ListFilter />
+                  <select
+                    aria-label="Status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    {states.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                  <ChevronDown />
+                </label>
+              </div>
+              <div className="summary">
+                <small aria-live="polite">
+                  {visible.length} {launch ? "launch drafts" : "conversations"}
+                </small>
+                <span>
+                  <LockKeyhole />
+                  Nothing posts without your approval
+                </span>
+              </div>
+              {error && <p role="alert">{error}</p>}
+              {!visible.length && (
+                <section role="status">
+                  <h2>
+                    {status === "Posted"
+                      ? "Nothing published"
+                      : "No matching drafts"}
+                  </h2>
+                  <p>
+                    {status === "Posted"
+                      ? "Approvals stay in this demo. No replies or launch posts are sent."
+                      : "Try a different platform or review status."}
+                  </p>
+                  <Button variant="outline" onClick={() => go(tab)}>
+                    Clear filters
+                  </Button>
+                </section>
+              )}
+              {visible.map((item) => (
+                <Card
+                  key={tab + item.platform}
+                  item={item}
+                  busy={!launch && busy}
+                  showMetrics={showMetrics}
+                  update={(x) =>
+                    (launch ? setLaunches : setItems)(
+                      list.map((y) => (y.platform === item.platform ? x : y)),
+                    )
+                  }
+                />
+              ))}
+              {!launch && (
+                <details>
+                  <summary>How is intent scored?</summary>
+                  <p>
+                    Each demo post earns one point for a question mark, one for
+                    a request phrase and one for naming a specific tool or need.
+                    All three signals indicate high intent. This is a text
+                    check, not a probability of purchase.
+                  </p>
+                </details>
+              )}
+            </>
+          )}
+          {tab === 2 && <Activity items={[...items, ...launches]} />}
+          {tab === 3 && (
+            <>
+              <section>
+                <h2>Product details</h2>
+                <p>
+                  Use the example or enter your own details. Optional fields can
+                  be left blank.
+                </p>
+                <form
+                  className="product"
+                  onChange={() => save(false)}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const values = Array.from(
+                      new FormData(e.currentTarget).values(),
+                      (x) => String(x).trim(),
+                    );
+                    if (values.some((v, i) => v !== profile[i])) {
+                      generate(values);
+                      void start(values[1]);
+                      setLaunches(launchesFor(values));
+                    }
+                    save(true);
+                  }}
+                >
+                  {fields.map((x, i) => (
+                    <label key={x}>
+                      {x}
+                      {i >= 4 && <span> · optional</span>}
+                      <input
+                        name={x}
+                        type={i === 4 ? "url" : "text"}
+                        required={i < 4}
+                        pattern={i === 4 ? "https?://.+" : ".*\\S.*"}
+                        maxLength={i === 0 ? 70 : 200}
+                        defaultValue={profile[i]}
+                        placeholder={
+                          i === 4
+                            ? "https://…"
+                            : i >= 5
+                              ? "Separate with commas"
+                              : ""
+                        }
+                      />
+                    </label>
+                  ))}
+                  <p>
+                    Changing details replaces the current demo drafts and review
+                    decisions. Changes stay on this page.
+                  </p>
+                  <Button disabled={busy}>Generate marketing profile</Button>
+                </form>
+              </section>
+              <section role="status">
+                <small>
+                  {saved ? "Generated · Demo data" : "Current profile"}
+                </small>
+                <h2>Marketing profile</h2>
+                <h3>{profile[0]}</h3>
+                <p>{profile[1]}</p>
+                <h3>Audience and buying signals</h3>
+                <p>
+                  Look for {profile[2]} asking about {profile[3]}. Match
+                  requests mentioning {profile[6] || profile[1]}
+                  {profile[5] && " or alternatives to " + profile[5]}.
+                </p>
+                <h3>Reply guidance</h3>
+                <p>
+                  Lead with practical advice, disclose your affiliation and
+                  respect community rules.{" "}
+                  {profile[4] &&
+                    "Only share " + profile[4] + " when invited and allowed."}
+                </p>
+                <Button variant="outline" onClick={() => go(0)}>
+                  Review queue <ArrowRight />
+                </Button>
+              </section>
+            </>
+          )}
+          {tab === 4 && (
+            <>
+              <section>
+                <h2>Approval and safety</h2>
+                <div className="setting">
+                  <div>
+                    <strong>Nothing posts without your approval</strong>
+                    <p>
+                      Every draft requires a decision. Even approved drafts stay
+                      here in demo mode.
+                    </p>
+                  </div>
+                  <strong className="locked">
+                    <LockKeyhole />
+                    Locked ON
+                  </strong>
+                </div>
+                {platforms.map((name, i) => (
+                  <div className="setting" key={name}>
+                    <div className="row">
+                      <Badge i={i} />
+                      <strong>{name}</strong>
+                    </div>
+                    <span>
+                      {i === 2
+                        ? "Assisted mode · Share manually"
+                        : "Demo only · No live connection"}
+                    </span>
+                  </div>
+                ))}
+              </section>
+              <section>
+                <h2>Workspace preferences</h2>
+                <label className="setting">
+                  <span>
+                    <strong>Demo scanning</strong>Animate the scanning
+                    indicator. No live searches or DMs.
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={!paused}
+                    onChange={() => pause(!paused)}
+                  />
+                </label>
+                <label className="setting">
+                  <span>
+                    <strong>Show post metrics</strong>Display the engagement row
+                    on review cards.
+                  </span>
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    checked={showMetrics}
+                    onChange={() => show(!showMetrics)}
+                  />
+                </label>
+                <p>
+                  Preferences and decisions reset when you reload. No product
+                  details are saved externally.
+                </p>
+              </section>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}
+function Auth() {
+  const [error, set] = useState(false);
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
+    key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  return (
+    <main className="workspace">
+      <h2>Sign in to Phonorix AI</h2>
+      {url && key ? (
+        <Button
+          onClick={async () => {
+            try {
+              const { createClient } = await import("@supabase/supabase-js");
+              const { error } = await createClient(
+                url,
+                key,
+              ).auth.signInWithOAuth({
+                provider: "google",
+                options: { redirectTo: location.origin + "/auth/callback" },
+              });
+              set(!!error);
+            } catch {
+              set(true);
+            }
+          }}
+        >
+          Continue with Google
+        </Button>
+      ) : (
+        <>
+          <p>Demo mode · Google sign-in is not configured.</p>
+          <Button asChild>
+            <Link href="/dashboard">Continue to demo dashboard</Link>
+          </Button>
+        </>
+      )}
+      {error && (
+        <p role="alert">
+          Sign-in failed. Check Google provider settings and retry.
+        </p>
+      )}
+    </main>
+  );
+}
+export default function Site({ page }: { page: string }) {
+  return (
+    <MotionConfig reducedMotion="user">
+      {page === "auth" ? (
+        <>
+          <Header />
+          <Auth />
+        </>
+      ) : (
+        <Workspace />
+      )}
+    </MotionConfig>
+  );
+}
