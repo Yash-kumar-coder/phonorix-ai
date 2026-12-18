@@ -29,4 +29,4 @@ Import the project root on Vercel using the Next.js preset and default build set
 
 ## Muse templates
 
-The landing and demo pages render trusted, checked-in HTML from components/muse at build time. Never interpolate visitor input into these files. Their styles live in app/landing.css and app/demo/demo.css. Their local interactions live in public/landing.js and public/demo.js. Both pages use the trimmed lockup from the owner’s Muse demo and locally served Geist fonts. The landing page reflects the Muse launch roadmap, including X coming soon. The demo and dashboard simulate Reddit, X and LinkedIn.
+The landing and demo pages render trusted, checked-in HTML from components/muse at build time. Never interpolate visitor input into these files. Their styles live in app/landing.css and app/demo/demo.css. Their local interactions live in public/landing.js and public/demo.js. Both pages use the trimmed lockup from the owner’s Muse demo and locally served Geist fonts. Only Reddit and LinkedIn are supported. LinkedIn is assisted. X, Indie Hackers and Product Hunt are marked Coming soon.

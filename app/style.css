@@ -238,12 +238,6 @@ aside nav button span {
   border-radius: 50%;
 }
 .b1 {
-  background: #000;
-}
-.b1 svg {
-  width: 70%;
-}
-.b2 {
   background: #0a66c2;
   font: bold 24px/1 Arial;
   letter-spacing: -1px;
@@ -492,7 +486,7 @@ summary {
 }
 .totals {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 .totals button {

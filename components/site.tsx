@@ -65,12 +65,8 @@ function Header() {
 function Badge({ i }: { i: number }) {
   return (
     <span className={"badge b" + i} role="img" aria-label={platforms[i]}>
-      {i === 2 ? (
+      {i === 1 ? (
         "in"
-      ) : i === 1 ? (
-        <svg viewBox="0 0 24 24" fill="currentColor">
-          <path d="M2 2h6.2l5.2 7L19.5 2H22l-7.5 8.6L22.7 22h-6.2l-5.8-7.8L4 22H1.5l8.1-9.4zm3.3 1.7L17.4 20h2L7.3 3.7z" />
-        </svg>
       ) : (
         <svg viewBox="0 0 32 32" fill="white">
           <path
@@ -190,7 +186,7 @@ function Card({
         <strong>{item.platform}</strong>
         <span>
           {item.launch
-            ? ["r/SideProject", "Short post", "Professional update"][i]
+            ? ["r/SideProject", "Professional update"][i]
             : item.source}
         </span>
         {item.status === "Rejected" ? (
@@ -200,7 +196,7 @@ function Card({
           </>
         ) : item.launch ? (
           <small className="right">
-            {i === 2 ? "Assisted mode" : "Launch draft"}
+            {i === 1 ? "Assisted mode" : "Launch draft"}
           </small>
         ) : (
           <span
@@ -386,7 +382,6 @@ function launchesFor(profile: string[]): Item[] {
     launch: true,
     rule: [
       "Share your build story and ask for feedback. Check the thread rules before linking.",
-      "Keep it short. Avoid unsolicited tags and repeated promotion.",
       x.rule,
     ][i],
     reply: [
@@ -399,13 +394,6 @@ function launchesFor(profile: string[]): Item[] {
         ". The idea is simple: " +
         description +
         ". How are you handling this today?",
-      "Just launched " +
-        name +
-        " for " +
-        audience +
-        " — " +
-        description +
-        ". What would make it useful to you?",
       "I’m introducing " +
         name +
         ", built for " +
@@ -740,12 +728,16 @@ function Workspace() {
                       <strong>{name}</strong>
                     </div>
                     <span>
-                      {i === 2
+                      {i === 1
                         ? "Assisted mode · Share manually"
                         : "Demo only · No live connection"}
                     </span>
                   </div>
                 ))}
+                <div className="setting">
+                  <strong>X, Indie Hackers and Product Hunt</strong>
+                  <span>Coming soon</span>
+                </div>
               </section>
               <section>
                 <h2>Workspace preferences</h2>

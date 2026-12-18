@@ -14,16 +14,10 @@
       '<circle cx="8.9" cy="13.9" r="1.35" fill="#FF4500"/><circle cx="15.1" cy="13.9" r="1.35" fill="#FF4500"/>' +
       '<path d="M8.6 17.3c1 .9 2.2 1.3 3.4 1.3s2.4-.4 3.4-1.3" stroke="#FF4500" stroke-width="1.4" stroke-linecap="round"/>' +
       '</svg></span>',
-    x:
-      '<span class="badge x" aria-hidden="true">' +
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="#fff" aria-hidden="true">' +
-      '<path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>' +
-      '</svg></span>',
     linkedin: '<span class="badge linkedin" aria-hidden="true">in</span>'
   };
   var PLATFORMS = [
     { id:"reddit",   name:"Reddit",   reading:"Reading Reddit — looking for people asking for help…" },
-    { id:"x",        name:"X",        reading:"Reading X — catching the frustrated, ready-to-switch posts…" },
     { id:"linkedin", name:"LinkedIn", reading:"Reading LinkedIn — where buyers ask their network…" }
   ];
 
@@ -37,11 +31,6 @@
           intent:"I just need to send an invoice and get paid",
           after:" — what are solo freelancers actually using?",
           draft:"I had the same frustration, so full disclosure: I built a small invoicing tool just for solo freelancers. You send the invoice, the client gets a payment link, and reminders go out on their own, so you never have to chase anyone awkwardly. Happy to share it if it helps — and genuinely curious what you tried already." },
-        { platform:"x", where:"indie founder",
-          before:"Spent my Friday evening chasing two unpaid invoices instead of building. ",
-          intent:"There has to be a simpler way to get paid on time.",
-          after:"",
-          draft:"That Friday-evening chase is exactly why I built my tool — invoice, payment link, automatic reminders, nothing else. The reminder coming from the system instead of from you keeps the client relationship friendly. Happy to show you how it works." },
         { platform:"linkedin", where:"operations consultant",
           before:"A client asked me today for a dead-simple invoicing tool. No accounting suite, no team seats. ",
           intent:"What are people actually using and liking?",
@@ -57,11 +46,6 @@
           intent:"Is there a tracker that just lets me tick the day and move on?",
           after:"",
           draft:"The guilt loop is why most people quit, so full disclosure: I built a tracker with no streaks at all. One tap per habit, ten seconds a day, and a missed day is just a missed day. Happy to share it — and curious which app came closest for you." },
-        { platform:"x", where:"building in public",
-          before:"Long streak broken because I was sick. The app made me feel worse than the flu did. ",
-          intent:"Someone please make a habit tracker without the guilt.",
-          after:"",
-          draft:"That exact moment is why mine has no streaks to break. You tick the day in one tap and move on, sick days included. Consistency should feel calm, not like a scoreboard. Happy to send it over." },
         { platform:"linkedin", where:"solo founder",
           before:"Consistency beats intensity — but most habit apps punish one missed day and people quit. ",
           intent:"What do you use to stay consistent without burning out?",
@@ -77,11 +61,6 @@
           intent:"Any tool that can make a decent launch video from my product page?",
           after:"",
           draft:"This is the exact gap I built for, so full disclosure: my tool takes your product link and produces a short launch video — scenes, voiceover and captions included. You review it before anything goes out. Happy to run your page through it if you want to see." },
-        { platform:"x", where:"indie hacker",
-          before:"Built the product in a weekend. The launch video has taken me three weeks and counting. ",
-          intent:"There has to be a faster way.",
-          after:"",
-          draft:"The weekend-build, month-long-video problem is real. I made a tool that turns a product link into a short launch video, voiceover and captions done. You still approve every scene. Want me to try it on your page?" },
         { platform:"linkedin", where:"small team, big launch",
           before:"We are launching soon and video is the one thing our small team cannot produce. ",
           intent:"How are other solo founders making launch videos?",
@@ -100,11 +79,6 @@
         intent:"Is there a simpler alternative",
         after:" for a small team? We need to switch soon.",
         draft:"I felt the same bloat, so full disclosure: I am building in this space — " + clean + ". It is deliberately small, made for people who want the job done without the suite around it. Happy to share it, and curious what pushed you to switch." },
-      { platform:"x", where:"indie founder",
-        before:"Tired of doing this by hand every single week. It eats the hours I should spend building. ",
-        intent:"Someone must have built a simpler way by now.",
-        after:"",
-        draft:"That weekly manual grind is exactly what I built against: " + clean + ". Small, focused, and you stay in control of everything it does. Happy to show you." },
       { platform:"linkedin", where:"operations consultant",
         before:"A client asked me what people are using for this today — the big suites are overkill for their size. ",
         intent:"What are people actually using and liking?",
@@ -294,7 +268,7 @@
     later(function(){
       stage.classList.remove("scanning");
       status.classList.add("done");
-      statusText.textContent = "Three conversations found — example posts for this demo, one from each platform.";
+      statusText.textContent = "Two conversations found — example posts for this demo, one from each platform.";
 
       var posts = pickPosts(desc);
       var queue = $("queue");

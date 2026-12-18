@@ -5,10 +5,10 @@ create table public.users (id uuid primary key references auth.users on delete c
 create table products (id uuid primary key default gen_random_uuid(), owner_id uuid not null references public.users on delete cascade,
  description text not null, profile jsonb, embedding vector(1536));
 create table opportunities (id uuid primary key default gen_random_uuid(), product_id uuid not null references products on delete cascade,
- platform text not null check (platform in ('Reddit','X','LinkedIn')), source_url text not null, question text not null,
+ platform text not null check (platform in ('Reddit','LinkedIn')), source_url text not null, question text not null,
  intent smallint not null check (intent between 0 and 100), rule_note text not null, unique(product_id,source_url));
 create table drafts (id uuid primary key default gen_random_uuid(), product_id uuid not null references products on delete cascade,
- opportunity_id uuid references opportunities on delete cascade, body text not null, platform text not null,
+ opportunity_id uuid references opportunities on delete cascade, body text not null, platform text not null check (platform in ('Reddit','LinkedIn')),
  status text not null default 'pending' check (status in ('pending','approved','rejected')));
 create table activity (id uuid primary key default gen_random_uuid(), draft_id uuid not null references drafts on delete cascade,
  event text not null, metrics jsonb, created_at timestamptz default now());

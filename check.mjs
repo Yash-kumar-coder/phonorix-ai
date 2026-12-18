@@ -38,11 +38,25 @@ try {
   }
   await p.goto("/");
   await fits();
+  assert.equal(await p.locator(".sources .source-pill").count(), 2);
+  assert.equal(await p.locator(".roadmap .soon").count(), 3);
   await p.getByLabel("Your product link").fill("A CRM for freelancers");
   await click("Find my customers");
   await p.getByText("Try the demo", { exact: false }).click();
-  await click("Invoice tool");
-  await p.locator("#queue .post-card.in").last().waitFor();
+  const supported = ["Reddit", "LinkedIn"];
+  assert.deepEqual(
+    await p.locator(".scan-pill span:nth-child(2)").allTextContents(),
+    supported,
+  );
+  for (const name of ["Habit tracker", "AI video tool", "Invoice tool"]) {
+    await click(name);
+    await p.locator("#queue .post-card.in").nth(1).waitFor();
+    assert.deepEqual(
+      await p.locator("#queue .platform").allTextContents(),
+      supported,
+    );
+  }
+
   await fits();
   assert(
     await p
@@ -59,13 +73,18 @@ try {
   await p.getByRole("button", { name: "Reject", exact: true }).nth(1).click();
   await click("Undo");
   assert.equal(await p.locator(".is-approved .stamp").count(), 1);
-  assert.equal(await p.locator("article").count(), 3);
+  assert.equal(await p.locator("article").count(), 2);
   await fits();
   await p.goto("/auth/");
   await fits();
   await p.getByText("Continue to demo dashboard").click();
   await p.locator("article").first().waitFor();
   await fits();
+  assert.deepEqual(
+    await p.locator("article .source strong").allTextContents(),
+    supported,
+  );
+  assert.equal(await p.locator(".filters button").count(), 3);
   await click("Reddit");
   await click("Edit");
   await p.getByLabel("Edit draft").fill("Edited demo reply");
@@ -94,7 +113,7 @@ try {
     if (name === "Launch Posts") {
       assert.equal(
         new Set(await p.locator(".draft p").allTextContents()).size,
-        3,
+        2,
       );
       await click("Reject");
     }
@@ -105,9 +124,9 @@ try {
           .first()
           .locator("b")
           .allTextContents(),
-        ["4", "1", "1", "0"],
+        ["2", "1", "1", "0"],
       );
-      assert.equal(await p.locator(".metrics dd").count(), 30);
+      assert.equal(await p.locator(".metrics dd").count(), 20);
       assert(
         (await p.locator(".metrics dd").allTextContents()).every(
           (x) => x === "—",

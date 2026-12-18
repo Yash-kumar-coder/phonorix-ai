@@ -664,3 +664,9 @@ footer .brand img{height:38px}
  .topbar .btn{padding:0 9px;font-size:13px;white-space:nowrap}
 }
 @media(max-width:345px){.topbar .brand img{height:28px}.topbar .nav a{padding-inline:4px}}
+.roadmap{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.roadmap .source-pill{font-size:11px;color:var(--muted);padding:4px 8px;gap:5px}
+.roadmap .source-pill::after{display:none}
+.roadmap .chip{filter:grayscale(1)}
+.tile.t1 small{position:absolute;top:92%;white-space:nowrap;background:white;color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:2px 7px;font:500 11px Geist}
+@media(max-width:1020px){.tile.t1 small{top:-16px}.hero-grid{row-gap:72px}}

@@ -119,7 +119,7 @@
   var sources = document.querySelector(".sources");
   var radarSweep = sources ? sources.querySelector(".radar-sweep") : null;
   if (sources && radarSweep && !reduced){
-    var sourcePills = Array.prototype.slice.call(sources.querySelectorAll(".source-pill"));
+    var sourcePills = Array.prototype.slice.call(sources.querySelectorAll(".source-pill:not(.soon)"));
     var radarCycle = 7600, radarTravel = 5200, radarWidth = 88;
     var radarStart = performance.now() - 1250;
     function radarFrame(now){
