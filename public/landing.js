@@ -160,7 +160,7 @@
     productNote.innerHTML = "";
     var b = document.createElement("b"); b.textContent = label;
     productNote.appendChild(b);
-    productNote.appendChild(document.createTextNode(" — at launch we would read this, then start scanning. Join early access below to be in the first group."));
+    productNote.appendChild(document.createTextNode(" — see how your approval queue works with sample posts."));
     var demo = document.createElement("a");
     demo.href="/demo/";
     demo.textContent=" Try the demo →";
@@ -168,28 +168,6 @@
     productNote.appendChild(demo);
     index = 0; userHold = false; play();
   });
-
-  /* ---- early access: front-end preview only, no server storage claimed ---- */
-  var emailForm = document.getElementById("emailForm");
-  var emailInput = document.getElementById("emailInput");
-  var emailNote = document.getElementById("emailNote");
-  var emailBtn = document.getElementById("emailBtn");
-  emailForm.addEventListener("submit", function(e){
-    e.preventDefault();
-    var v = emailInput.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){
-      emailNote.textContent = "That email does not look complete — check it and try again.";
-      emailNote.classList.remove("ok");
-      emailInput.focus();
-      return;
-    }
-    emailBtn.textContent = "You're in";
-    emailBtn.disabled = true;
-    emailInput.disabled = true;
-    emailNote.textContent = "Welcome aboard, " + v + ". This is a design preview, so your email has not been stored on a server yet — the live list opens with the product.";
-    emailNote.classList.add("ok");
-  });
-
 
   /* ---- existing intent highlights paint in on scroll + gentle reveal ----
      Only the buying-intent phrases already marked in the example posts

@@ -2,7 +2,7 @@
 
 Use Node 22 or 24. Run `npm ci` and `npm run dev`. Open http://localhost:3000. No environment variables or database are required.
 
-- `/` contains a sample approval card and an early access form.
+- `/` contains a sample approval card and a Get started link to the dashboard.
 - `/demo` runs a simulated scan. A description submitted on the landing page crosses the navigation via session storage and is removed when read.
 - `/dashboard` includes the queue, launch drafts, activity, product setup and locked approval setting. Edits and decisions live in page memory. Changing products resets drafts.
 - `/auth` opens the demo dashboard without credentials by default.
@@ -15,7 +15,7 @@ All posts, authors, scores, rules and times are examples. Activity calculates re
 
 Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local or Vercel and rebuild. Use only the public project URL and anonymous key. Enable Google in Supabase Auth, register the supplied Supabase callback in Google and allow the exact app origin plus /auth/callback in Supabase redirect settings. Google authentication is real when configured. The dashboard remains public and demo-only.
 
-schema.sql is a design for a fresh Supabase database with pgvector, row-level security and Realtime publication. It is not run by the app. It grants owner reads through RLS, with no client writes or waitlist reads. Populate public.users from a trusted service before creating products.
+schema.sql is a design for a fresh Supabase database with pgvector, row-level security and Realtime publication. It is not run by the app. It grants owner reads through RLS, with no client writes. Populate public.users from a trusted service before creating products.
 
 ## Scanner integration
 

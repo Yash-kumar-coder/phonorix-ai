@@ -39,7 +39,6 @@
   p{margin:0}
   [hidden]{display:none !important}
 
-  /* ---------- top bar: logo + Home + Early access, nothing else ---------- */
   /* solid bar, no backdrop blur: blur on a sticky bar can freeze scrolling in phone webviews */
   .topbar{border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:40}
   .topbar-in{display:flex;align-items:center;gap:20px;min-height:68px;padding-top:6px;padding-bottom:6px}
@@ -307,35 +306,12 @@
   .queue-foot{margin-top:22px;font-size:13.5px;color:var(--muted);display:flex;gap:9px;align-items:flex-start}
   .queue-foot svg{flex:none;margin-top:2px;color:var(--faint)}
 
-  /* early access */
   .cta-panel{text-align:center}
   .cta-panel .panel-head{justify-content:center}
   .cta-panel .demo-tag{margin-left:0}
   .cta-panel h2{max-width:16em;margin-left:auto;margin-right:auto}
   .cta-panel .lede{margin-left:auto;margin-right:auto}
-  .email-form{display:flex;gap:8px;max-width:520px;margin:28px auto 0}
-  .email-field{
-    flex:1;display:flex;align-items:center;gap:9px;background:var(--card);
-    border:1px solid var(--line-strong);border-radius:11px;padding:0 15px;height:50px;min-width:0;
-    transition:border-color .15s ease;
-  }
-  .email-field:focus-within{border-color:var(--ink)}
-  .email-field svg{flex:none;color:var(--faint)}
-  .email-field input{border:0;outline:0;background:transparent;font:inherit;font-size:15px;width:100%;min-width:0;color:var(--ink)}
-  .email-field input::placeholder{color:var(--faint)}
-  .email-form .btn{height:50px;padding:0 20px;font-size:14.5px;border-radius:11px}
-  .cta-note{margin-top:14px;font-size:13px;color:var(--muted)}
-  .cta-success{
-    max-width:520px;margin:28px auto 0;padding:18px 20px;text-align:left;
-    display:flex;gap:13px;align-items:flex-start;
-    background:#F0FDF4;border:1px solid rgba(34,197,94,.45);border-radius:14px;
-  }
-  .cta-success .tick{
-    width:30px;height:30px;border-radius:50%;background:var(--green-dark);color:#fff;flex:none;
-    display:inline-flex;align-items:center;justify-content:center;
-  }
-  .cta-success h3{font-size:15.5px;letter-spacing:-.015em}
-  .cta-success p{margin-top:4px;font-size:13.5px;line-height:1.6;color:var(--body)}
+  .cta-panel .btn{margin-top:28px;height:50px;padding:0 20px;font-size:14.5px;border-radius:11px}
 
   footer{padding:34px 0 44px}
   .foot-in{
@@ -367,8 +343,6 @@
     .stamp{top:auto;bottom:74px;right:12px}
     .card-actions{gap:6px;flex-wrap:nowrap}
     .card-actions .btn{padding:0 12px;font-size:13.5px}
-    .email-form{flex-direction:column}
-    .email-form .btn{width:100%}
     .foot-in .right{margin-left:0;width:100%}
     @keyframes radar-x{
       0%{transform:translateX(-130px)}

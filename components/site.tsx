@@ -54,8 +54,8 @@ function Header() {
         <a href="/">Home</a>
         <a href="/demo/">Demo</a>
         <Button asChild>
-          <a href="/#early-access">
-            Early access <ArrowRight />
+          <a href="/dashboard/">
+            Get started <ArrowRight />
           </a>
         </Button>
       </nav>

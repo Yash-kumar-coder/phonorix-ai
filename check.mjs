@@ -21,6 +21,10 @@ try {
   }
   for (const route of ["/", "/demo/", "/dashboard/", "/auth/"]) {
     await p.goto(route);
+    assert.equal(await p.locator("input[type=email]").count(), 0);
+    for (const link of await p.getByRole("link", { name: "Get started", exact: true }).all()) {
+      assert.equal(await link.getAttribute("href"), "/dashboard/");
+    }
     if (route === "/" || route === "/demo/") {
       assert.equal(
         await p.locator("header nav a").last().getAttribute("href"),
@@ -28,7 +32,7 @@ try {
       );
       assert.deepEqual(
         await p.locator("header a:not(.brand)").allTextContents(),
-        ["Home", "Demo", "Early access"],
+        ["Home", "Demo", "Get started"],
       );
     }
     for (const width of [1440, 1024, 768, 390, 360, 320]) {

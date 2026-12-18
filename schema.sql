@@ -12,13 +12,11 @@ create table drafts (id uuid primary key default gen_random_uuid(), product_id u
  status text not null default 'pending' check (status in ('pending','approved','rejected')));
 create table activity (id uuid primary key default gen_random_uuid(), draft_id uuid not null references drafts on delete cascade,
  event text not null, metrics jsonb, created_at timestamptz default now());
-create table waitlist (email text primary key, created_at timestamptz default now());
 alter table public.users enable row level security;
 alter table products enable row level security;
 alter table opportunities enable row level security;
 alter table drafts enable row level security;
 alter table activity enable row level security;
-alter table waitlist enable row level security;
 create policy own_user on public.users for select to authenticated using (id=auth.uid());
 create policy own_product on products for select to authenticated using (owner_id=auth.uid());
 create policy own_questions on opportunities for select to authenticated using (product_id in (select id from products));

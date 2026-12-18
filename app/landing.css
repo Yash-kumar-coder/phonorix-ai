@@ -477,14 +477,7 @@
   .cta-panel .micro::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--paper);flex:none}
   .cta-panel h2{font-size:clamp(30px,3.4vw,42px)}
   .cta-panel .sub{margin-top:16px;font-size:15.5px;line-height:1.65;color:#A9A79E;max-width:26em}
-  .email-form{display:flex;gap:8px}
-  .email-form .link-field{background:#1E1E1A;border-color:#3B3A33;height:48px}
-  .email-form .link-field:focus-within{border-color:var(--paper)}
-  .email-form .link-field input{color:var(--paper)}
-  .email-form .link-field input::placeholder{color:#B4B2A8}
-  .email-form .btn{height:48px;padding:0 20px;border-radius:10px}
-  .cta-note{margin-top:13px;font-size:13px;color:#8E8C83;min-height:20px;line-height:1.55}
-  .cta-note.ok{color:#D8D6CC}
+  .cta-panel .btn{height:48px;padding:0 20px;border-radius:10px}
   footer{margin:64px 56px 0;border-top:1px solid var(--line-strong)}
   .footer-in{display:flex;align-items:center;gap:24px;padding:26px 0 34px;flex-wrap:wrap}
   .footer-in .tag{font-size:13.5px;color:var(--muted)}
@@ -554,8 +547,8 @@
     footer .brand-mark{height:24px}
     .nav a{padding:8px 7px}
     .topbar-in .btn{padding:0 12px;font-size:13.5px}
-    .link-form,.email-form{flex-direction:column}
-    .link-form .btn,.email-form .btn{width:100%}
+    .link-form{flex-direction:column}
+    .link-form .btn{width:100%}
     .steps{grid-template-columns:1fr}
     .post-card:nth-child(2){margin-left:18px}
     .post-card:nth-child(3){margin-right:18px}

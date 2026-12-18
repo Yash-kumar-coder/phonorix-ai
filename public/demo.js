@@ -344,19 +344,4 @@
   } catch {}
   input.addEventListener("input", function(){ note.textContent = ""; });
 
-  /* ---------- early access (demo only — nothing is saved or sent) ---------- */
-  $("emailForm").addEventListener("submit", function(e){
-    e.preventDefault();
-    var email = $("emailInput").value.trim();
-    var emailNote = $("emailNote");
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
-      emailNote.textContent = "That email looks incomplete — check it and try again.";
-      $("emailInput").focus();
-      return;
-    }
-    emailNote.textContent = "";
-    $("emailForm").hidden = true;
-    $("ctaNote").hidden = true;
-    $("ctaSuccess").hidden = false;
-  });
 })();
