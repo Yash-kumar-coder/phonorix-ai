@@ -6,7 +6,7 @@ const variants = cva(
   {
     variants: {
       variant: {
-        default: "bg-[#111] text-white",
+        default: "bg-[#2B5CFF] text-white hover:bg-[#1E47D6] hover:opacity-100",
         outline: "bg-white border border-neutral-200",
         ghost: "bg-transparent",
       },

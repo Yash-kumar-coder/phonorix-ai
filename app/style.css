@@ -134,6 +134,7 @@ aside nav small {
   padding: 0 12px;
   font-size: 14px;
 }
+aside nav button[aria-current="page"],
 aside nav button:hover,
 .bottom button:hover,
 .filters button[aria-pressed="false"]:hover {
@@ -375,9 +376,9 @@ b {
 .score,
 .stamp,
 .locked {
-  color: #15803d;
-  background: #f0fdf4;
-  border: 1px solid #22c55e61;
+  color: var(--ink);
+  background: var(--paper);
+  border: var(--line);
   font-size: 10.5px;
   gap: 5px;
 }
@@ -575,7 +576,7 @@ textarea {
 .setting .locked {
   display: flex;
   font-size: 13px;
-  color: #15803d;
+  color: var(--ink);
 }
 .setting input {
   appearance: none;

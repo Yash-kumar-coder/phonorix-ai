@@ -2,8 +2,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Full navigation resets the standalone Muse pages and their animation loops. */
 import "../app/style.css";
 import Image from "next/image";
-import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
   ArrowRight,
@@ -46,22 +45,6 @@ function Logo() {
     </a>
   );
 }
-function Header() {
-  return (
-    <header>
-      <Logo />
-      <nav>
-        <a href="/">Home</a>
-        <a href="/demo/">Demo</a>
-        <Button asChild>
-          <a href="/dashboard/">
-            Get started <ArrowRight />
-          </a>
-        </Button>
-      </nav>
-    </header>
-  );
-}
 function Badge({ i }: { i: number }) {
   return (
     <span className={"badge b" + i} role="img" aria-label={platforms[i]}>
@@ -100,8 +83,8 @@ type Item = ReturnType<typeof scan>[number] & {
   launch?: boolean;
 };
 const tabs = [
-  "Approval Queue",
-  "Launch Posts",
+  "Approval Replies",
+  "Founder post drafts",
   "Activity",
   "Product",
   "Settings",
@@ -419,6 +402,25 @@ function Workspace() {
     [paused, pause] = useState(false),
     [showMetrics, show] = useState(true),
     [saved, save] = useState(false);
+  const [enabled, setEnabled] = useState<string[]>([...platforms]);
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem("phonorix-onboarding");
+      if (!stored) return;
+      sessionStorage.removeItem("phonorix-onboarding");
+      const { description, selected } = JSON.parse(stored);
+      if (typeof description !== "string" || !description.trim() || description.length > 200 || !Array.isArray(selected)) return;
+      const selectedPlatforms = platforms.filter(platform => selected.includes(platform));
+      if (!selectedPlatforms.length) return;
+      const nextProfile = sample.map((value, index) => index === 1 ? description : value);
+      setEnabled(selectedPlatforms);
+      generate(nextProfile);
+      setItems(scan(description));
+      setLaunches(launchesFor(nextProfile));
+    } catch {
+      // The workspace can still run with its example data.
+    }
+  }, []);
   async function start(p: string) {
     warn("");
     const results = scan(p);
@@ -453,10 +455,11 @@ function Workspace() {
     list = launch ? launches : items;
   const visible = list.filter(
     (x) =>
+      enabled.includes(x.platform) &&
       (filter === "All" || x.platform === filter) &&
       (status === states[0] || status === (x.status || "Needs approval")),
   );
-  const pending = items.filter((x) => !x.status).length;
+  const pending = items.filter((x) => enabled.includes(x.platform) && !x.status).length;
   function go(i: number) {
     select(i);
     toggle(false);
@@ -488,7 +491,7 @@ function Workspace() {
                 key={name}
                 aria-label={name}
                 aria-current={tab === i ? "page" : undefined}
-                variant={tab === i ? "default" : "ghost"}
+                variant="ghost"
                 onClick={() => go(i)}
               >
                 <Icon />
@@ -517,11 +520,11 @@ function Workspace() {
           <div className="row">
             <span className={paused ? "radar paused" : "radar"}>
               <Radio />
-              {paused ? "Paused" : "Scanning"}
+              {paused || !enabled.length ? "Paused" : "Demo scanning"}
             </span>
             <div className="row networks">
               {platforms.map((name, i) => (
-                <Badge key={name} i={i} />
+                enabled.includes(name) && <Badge key={name} i={i} />
               ))}
             </div>
           </div>
@@ -532,10 +535,10 @@ function Workspace() {
           <p className="intro">
             {
               [
-                "Review conversations and decide which replies sound like you.",
+                "Read the highlighted line, check the draft, and decide. Nothing posts without you. X is coming soon.",
                 "Introduce your product in the voice of each community.",
                 "Track your reviews and see what each platform reports.",
-                "Describe your product once to shape the queue and launch drafts.",
+                "Describe your product once to shape your replies and founder post drafts.",
                 "Control your demo workspace and review the publishing rules.",
               ][tab]
             }
@@ -624,7 +627,7 @@ function Workspace() {
               )}
             </>
           )}
-          {tab === 2 && <Activity items={[...items, ...launches]} />}
+          {tab === 2 && <Activity items={[...items, ...launches].filter(item => enabled.includes(item.platform))} />}
           {tab === 3 && (
             <>
               <section>
@@ -675,8 +678,21 @@ function Workspace() {
                     Changing details replaces the current demo drafts and review
                     decisions. Changes stay on this page.
                   </p>
-                  <Button disabled={busy}>Generate marketing profile</Button>
+                  <Button disabled={busy}>{busy ? "Preparing demo replies…" : "Generate marketing profile"}</Button>
                 </form>
+              </section>
+              <section>
+                <h2>Platforms</h2>
+                {platforms.map(platform => (
+                  <label className="setting" key={platform}>
+                    {platform}{platform === "LinkedIn" ? " · Assisted" : ""}
+                    <input type="checkbox" role="switch" checked={enabled.includes(platform)}
+                      onChange={event => setEnabled(event.target.checked ? [...enabled, platform] : enabled.filter(value => value !== platform))} />
+                  </label>
+                ))}
+                {["X", "Indie Hackers", "Product Hunt"].map(platform => (
+                  <label className="setting" key={platform}>{platform} · Coming soon<input type="checkbox" disabled /></label>
+                ))}
               </section>
               <section role="status">
                 <small>
@@ -699,13 +715,24 @@ function Workspace() {
                     "Only share " + profile[4] + " when invited and allowed."}
                 </p>
                 <Button variant="outline" onClick={() => go(0)}>
-                  Review queue <ArrowRight />
+                  Review replies <ArrowRight />
                 </Button>
               </section>
             </>
           )}
           {tab === 4 && (
             <>
+              <section>
+                <h2>Profile</h2>
+                <p>Demo workspace · No account profile is connected.</p>
+                <label className="setting">Email notifications <input type="checkbox" disabled /></label>
+                <p>Notifications require a connected account.</p>
+              </section>
+              <section>
+                <h2>Danger zone</h2>
+                <p>Account deletion becomes available when account management is connected.</p>
+                <Button variant="outline" disabled>Delete account</Button>
+              </section>
               <section>
                 <h2>Approval and safety</h2>
                 <div className="setting">
@@ -777,60 +804,6 @@ function Workspace() {
     </div>
   );
 }
-function Auth() {
-  const [error, set] = useState(false);
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL,
-    key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  return (
-    <main className="workspace">
-      <h2>Sign in to Phonorix AI</h2>
-      {url && key ? (
-        <Button
-          onClick={async () => {
-            try {
-              const { createClient } = await import("@supabase/supabase-js");
-              const { error } = await createClient(
-                url,
-                key,
-              ).auth.signInWithOAuth({
-                provider: "google",
-                options: { redirectTo: location.origin + "/auth/callback" },
-              });
-              set(!!error);
-            } catch {
-              set(true);
-            }
-          }}
-        >
-          Continue with Google
-        </Button>
-      ) : (
-        <>
-          <p>Demo mode · Google sign-in is not configured.</p>
-          <Button asChild>
-            <Link href="/dashboard">Continue to demo dashboard</Link>
-          </Button>
-        </>
-      )}
-      {error && (
-        <p role="alert">
-          Sign-in failed. Check Google provider settings and retry.
-        </p>
-      )}
-    </main>
-  );
-}
-export default function Site({ page }: { page: string }) {
-  return (
-    <MotionConfig reducedMotion="user">
-      {page === "auth" ? (
-        <>
-          <Header />
-          <Auth />
-        </>
-      ) : (
-        <Workspace />
-      )}
-    </MotionConfig>
-  );
+export default function Site() {
+  return <MotionConfig reducedMotion="user"><Workspace /></MotionConfig>;
 }

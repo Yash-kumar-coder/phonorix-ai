@@ -20,28 +20,20 @@ try {
     );
   }
   const headers = new Map();
-  for (const route of ["/", "/demo/", "/dashboard/", "/auth/"]) {
-    await p.goto(route);
-    assert.equal(await p.locator("input[type=email]").count(), 0);
-    for (const link of await p.getByRole("link", { name: "Get started", exact: true }).all()) {
-      assert.equal(await link.getAttribute("href"), "/dashboard/");
-    }
-    if (route === "/" || route === "/demo/") {
-      assert.equal(
-        await p.locator("header nav a").last().getAttribute("href"),
-        "/demo/",
-      );
-      assert.deepEqual(
-        await p.locator("header a:not(.brand)").allTextContents(),
-        ["Home", "Demo", "Get started"],
-      );
-    }
+  const consoleErrors = [];
+  p.on("pageerror", error => consoleErrors.push(error.message));
+  p.on("console", message => {
+    if (message.type() === "error" && !message.text().includes("404")) consoleErrors.push(message.text());
+  });
+  for (const route of ["/", "/demo/", "/pricing", "/privacy", "/terms", "/login", "/signup", "/forgot-password", "/onboarding", "/dashboard/", "/missing-page"]) {
+    const response = await p.goto(route);
+    assert.equal(response.status(), route === "/missing-page" ? 404 : 200);
     for (const width of [1440, 1024, 768, 390, 360, 320]) {
       await p.setViewportSize({ width, height: 840 });
       await fits();
-      if (route === "/" || route === "/demo/") {
+      if (route !== "/dashboard/") {
         await p.evaluate(() => document.fonts.ready.then(() => true));
-        const boxes = await p.locator("header, header img, header nav, header a").evaluateAll(
+        const boxes = await p.locator("header.topbar, header img, header .nav, header .nav a, header .primary-cta").evaluateAll(
           els => els.map(el => el.getBoundingClientRect().toJSON()),
         );
         assert.equal(boxes[0].height, 59);
@@ -92,7 +84,7 @@ try {
   await fits();
   await p.goto("/auth/");
   await fits();
-  await p.getByText("Continue to demo dashboard").click();
+  await p.getByText("Open demo dashboard").click();
   await p.locator("article").first().waitFor();
   await fits();
   assert.deepEqual(
@@ -116,16 +108,16 @@ try {
   await p.getByLabel("Status", { exact: true }).selectOption("Posted");
   await p.getByText("Nothing published").waitFor();
   for (const name of [
-    "Launch Posts",
+    "Founder post drafts",
     "Activity",
     "Product",
     "Settings",
-    "Approval Queue",
+    "Approval Replies",
   ]) {
     await click("Toggle navigation");
     await fits();
     await click(name);
-    if (name === "Launch Posts") {
+    if (name === "Founder post drafts") {
       assert.equal(
         new Set(await p.locator(".draft p").allTextContents()).size,
         2,
@@ -171,6 +163,39 @@ try {
   }
   await p.getByText("Paused").waitFor();
   assert.equal(await p.locator(".metrics").count(), 0);
+  await p.setViewportSize({ width: 390, height: 840 });
+  await p.goto("/");
+  await p.getByText("Menu", { exact: true }).click();
+  await p.getByRole("navigation", { name: "Mobile navigation" }).getByText("Pricing").click();
+  await p.getByRole("heading", { name: "Free while we’re in beta", exact: true }).first().waitFor();
+  assert.equal(await p.locator('link[rel=canonical]').getAttribute("href"), "https://phonorix-ai.vercel.app/pricing");
+  await p.getByRole("link", { name: "Privacy", exact: true }).click();
+  await p.getByRole("heading", { name: "Privacy Policy", exact: true }).waitFor();
+  await p.goto("/login");
+  await click("Continue with Google");
+  await p.getByRole("status").getByText(/Google sign-in is unavailable/).waitFor();
+  await p.getByRole("link", { name: "Forgot password?" }).click();
+  await click("Send reset link");
+  await p.getByRole("status").getByText(/highlighted field/).waitFor();
+  await p.getByLabel("Email").fill("demo@example.com");
+  await click("Send reset link");
+  await p.getByRole("status").getByText(/No email was sent/).waitFor();
+  await p.goto("/signup");
+  await p.getByLabel("Name", { exact: true }).fill("Demo visitor");
+  await p.getByLabel("Email", { exact: true }).fill("demo@example.com");
+  await p.getByLabel("Password", { exact: true }).fill("example-only");
+  await p.getByRole("checkbox").check();
+  await click("Sign up");
+  await p.getByRole("status").getByText(/details were not sent/).waitFor();
+  await p.getByText("Try demo onboarding").click();
+  await p.getByLabel("Describe your product").fill("Invoice reminders for local freelancers");
+  await click("Choose platforms");
+  await p.getByRole("checkbox", { name: "Reddit" }).uncheck();
+  await click("Preview first scan");
+  await p.getByText("Open demo dashboard").click();
+  await p.locator("article").first().waitFor();
+  assert.deepEqual(await p.locator("article .source strong").allTextContents(), ["LinkedIn"]);
+  assert.deepEqual(consoleErrors, []);
   console.log("Passed");
 } finally {
   await b.close();

@@ -2,18 +2,26 @@
 
 Use Node 22 or 24. Run `npm ci` and `npm run dev`. Open http://localhost:3000. No environment variables or database are required.
 
-- `/` contains a sample approval card and a Get started link to the dashboard.
-- `/demo` runs a simulated scan. A description submitted on the landing page crosses the navigation via session storage and is removed when read.
-- `/dashboard` includes the queue, launch drafts, activity, product setup and locked approval setting. Edits and decisions live in page memory. Changing products resets drafts.
-- `/auth` opens the demo dashboard without credentials by default.
+| Route | Purpose |
+| --- | --- |
+| `/`, `/demo` | Product overview and interactive demo with an owner-supplied video |
+| `/pricing`, `/privacy`, `/terms` | Beta pricing, privacy and terms |
+| `/login`, `/signup`, `/forgot-password` | Validated account form previews |
+| `/onboarding` | Optional three-step demo setup |
+| `/dashboard` | Approval Replies, founder post drafts, Activity, Product and Settings |
+| `/auth` | Legacy redirect to login |
+| `/sitemap.xml`, `/robots.txt` | Public discovery and crawl guidance |
+| Unknown URL | Branded HTTP 404 |
 
 ## Demo boundaries
 
-All posts, authors, scores, rules and times are examples. Activity calculates review totals from current demo decisions. Per-post engagement uses — for unavailable data. Dashboard intent is a three-signal text check explained below the queue. The dashboard uses the Vercel AI SDK to stream prewritten replies locally after product changes. The Muse demo reveals its own example replies with the original timing. No model requests, live scans, posting, DMs, email collection or billing occur. Approval only changes the displayed state. LinkedIn always requires manual sharing.
+All posts, authors, scores, rules and times are examples. Activity calculates review totals from current demo decisions. Per-post engagement uses — for unavailable data. Dashboard intent is a three-signal text check explained below Approval Replies. Demo setup passes product description and platform choices once through session storage to the workspace. Decisions reset when the page reloads. The dashboard uses the Vercel AI SDK to stream prewritten replies locally after product changes. The Muse demo reveals its own example replies with the original timing. No model requests, live scans, posting, DMs, email collection or billing occur. Approval only changes the displayed state. LinkedIn always requires manual sharing.
 
-## Optional Google login
+## Supabase integration pending
 
-Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY in .env.local or Vercel and rebuild. Use only the public project URL and anonymous key. Enable Google in Supabase Auth, register the supplied Supabase callback in Google and allow the exact app origin plus /auth/callback in Supabase redirect settings. Google authentication is real when configured. The dashboard remains public and demo-only.
+Account forms validate locally. They do not send credentials or create accounts. The account submit and Google button in `components/account-form.tsx` are the frontend integration points. Connect them in the backend phase to Supabase sign-in, sign-up, password recovery and OAuth. Enforce terms on signup server-side. Add verified sessions and route protection before putting real data in the dashboard.
+
+The existing OAuth callback is reserved for the integration. In that phase configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` using the public project URL and key, configure the Google provider and allow the exact deployment origin plus `/auth/callback`. Keep service credentials server-only. No environment variables are needed for the current frontend.
 
 schema.sql is a design for a fresh Supabase database with pgvector, row-level security and Realtime publication. It is not run by the app. It grants owner reads through RLS, with no client writes. Populate public.users from a trusted service before creating products.
 
