@@ -42,17 +42,6 @@
   [hidden]{display:none !important}
 
   /* solid bar, no backdrop blur: blur on a sticky bar can freeze scrolling in phone webviews */
-  .topbar{border-bottom:1px solid var(--line);background:var(--paper);position:sticky;top:0;z-index:40}
-  .topbar-in{display:flex;align-items:center;gap:20px;min-height:68px;padding-top:6px;padding-bottom:6px}
-  .brand{display:inline-flex;align-items:center;text-decoration:none;flex:none;min-height:40px}
-  /* locked diamond swoosh Orbit P lockup, trimmed from phonorix-logo-final-light.png */
-  .brand img{height:46px;width:auto;display:block}
-  .nav{display:flex;gap:4px;margin-left:auto}
-  .nav a{
-    text-decoration:none;font-size:14px;color:var(--muted);padding:8px 11px;border-radius:8px;
-    display:inline-flex;align-items:center;min-height:38px;
-  }
-  .nav a:hover{color:var(--ink);background:var(--wash)}
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:7px;
     font:inherit;font-size:14px;font-weight:500;line-height:1;
@@ -324,12 +313,8 @@
   .foot-in p{font-size:13px;color:var(--muted)}
   .foot-in .right{margin-left:auto}
 
-  @media (max-width:560px){.topbar-in .btn{padding:0 12px;font-size:13.5px}}
   @media (max-width:680px){
     .wrap{padding:0 16px}
-    .topbar-in{gap:8px;min-height:60px}
-    .brand img{height:38px}
-    .nav a{padding:8px 8px}
     .hero{padding:42px 0 18px}
     .hero-sub{font-size:16px}
     .panel-zone{padding:8px 12px}
@@ -358,15 +343,6 @@
     mark.intent{background-size:100% 100%}
   }
 .post-body,.rejected-bar{overflow-wrap:anywhere}
-@media(max-width:370px){.topbar-in{gap:4px}.brand img{height:32px}.topbar .btn{padding:0 9px}.card-actions{flex-wrap:wrap}.card-actions .btn{padding:0 8px}}
+@media(max-width:370px){.card-actions{flex-wrap:wrap}.card-actions .btn{padding:0 8px}}
 
-.nav a[aria-current="page"]{color:var(--ink);font-weight:500}
-@media(max-width:410px){
- .topbar-in{gap:5px;padding-inline:12px}
- .topbar .brand img{height:32px}
- .topbar .nav{gap:0}
- .topbar .nav a{padding:8px 6px;font-size:13px}
- .topbar .btn{padding:0 9px;font-size:13px;white-space:nowrap}
-}
-@media(max-width:345px){.topbar .brand img{height:28px}.topbar .nav a{padding-inline:4px}}
 .roadmap{font-size:13px;color:var(--muted);margin-top:12px}

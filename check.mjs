@@ -19,6 +19,7 @@ try {
       p.url() + " width " + p.viewportSize().width,
     );
   }
+  const headers = new Map();
   for (const route of ["/", "/demo/", "/dashboard/", "/auth/"]) {
     await p.goto(route);
     assert.equal(await p.locator("input[type=email]").count(), 0);
@@ -38,6 +39,16 @@ try {
     for (const width of [1440, 1024, 768, 390, 360, 320]) {
       await p.setViewportSize({ width, height: 840 });
       await fits();
+      if (route === "/" || route === "/demo/") {
+        await p.evaluate(() => document.fonts.ready.then(() => true));
+        const boxes = await p.locator("header, header img, header nav, header a").evaluateAll(
+          els => els.map(el => el.getBoundingClientRect().toJSON()),
+        );
+        assert.equal(boxes[0].height, 59);
+        if (route === "/") headers.set(width, boxes);
+        else assert.deepEqual(boxes, headers.get(width), "Header mismatch at " + width);
+        console.log(route, width, boxes[0].height);
+      }
     }
   }
   await p.goto("/");
