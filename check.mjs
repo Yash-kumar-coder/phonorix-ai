@@ -32,7 +32,14 @@ try {
       assert.equal(await p.locator("footer.site-footer").count(), 1);
     }
     for (const cta of await p.getByRole("link", { name: "Get started", exact: true }).all()) {
-      assert.equal(await cta.getAttribute("href"), "/dashboard");
+      assert.equal(await cta.getAttribute("href"), "/signup");
+    }
+    if (route === "/login" || route === "/signup") {
+      const google = p.getByRole("button", { name: "Continue with Google" });
+      assert.equal(await google.evaluate(button => button.nextElementSibling?.textContent), "or");
+      assert.equal(await google.evaluate(button => button.nextElementSibling?.nextElementSibling?.tagName), "FORM");
+      assert.deepEqual(await google.locator("svg path").evaluateAll(paths => paths.map(path => path.getAttribute("fill"))),
+        ["#4285F4", "#34A853", "#FBBC05", "#EA4335"]);
     }
     if (route === "/pricing") {
       await p.getByRole("heading", { name: "Paid plans — Later" }).waitFor();
@@ -179,7 +186,10 @@ try {
   assert.equal(await p.locator('link[rel=canonical]').getAttribute("href"), "https://phonorix-ai.vercel.app/pricing");
   await p.getByRole("link", { name: "Privacy", exact: true }).click();
   await p.getByRole("heading", { name: "Privacy Policy", exact: true }).waitFor();
-  await p.goto("/login");
+  await p.getByText("Menu", { exact: true }).click();
+  await p.getByRole("link", { name: "Log in", exact: true }).click();
+  await p.getByRole("heading", { name: "Log in", exact: true }).waitFor();
+  await p.locator(".google-button svg").waitFor();
   await click("Continue with Google");
   await p.getByRole("status").getByText(/Google sign-in is unavailable/).waitFor();
   await p.getByRole("link", { name: "Forgot password?" }).click();
@@ -188,7 +198,11 @@ try {
   await p.getByLabel("Email").fill("demo@example.com");
   await click("Send reset link");
   await p.getByRole("status").getByText(/No email was sent/).waitFor();
-  await p.goto("/signup");
+  await p.getByRole("link", { name: "Get started", exact: true }).click();
+  await p.getByRole("heading", { name: "Create account", exact: true }).waitFor();
+  await p.locator(".google-button svg").waitFor();
+  await click("Continue with Google");
+  await p.getByRole("status").getByText(/Google sign-in is unavailable/).waitFor();
   await p.getByLabel("Name", { exact: true }).fill("Demo visitor");
   await p.getByLabel("Email", { exact: true }).fill("demo@example.com");
   await p.getByLabel("Password", { exact: true }).fill("example-only");
