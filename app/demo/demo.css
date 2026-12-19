@@ -7,6 +7,8 @@
     --muted:#6F6E68;
     --faint:#9A9890;
     --line:#E6E3DB;
+    --cobalt:#2B5CFF;
+    --cobalt-dark:#1E47D6;
     --line-strong:#D8D4C8;
     --wash:#EFEEE7;
     --reddit:#FF4500;
@@ -58,8 +60,8 @@
     cursor:pointer;text-decoration:none;white-space:nowrap;background:transparent;color:var(--ink);
     transition:background .15s ease,border-color .15s ease,color .15s ease,transform .12s ease,opacity .15s ease;
   }
-  .btn-dark{background:var(--ink);color:#fff}
-  .btn-dark:hover{background:#2C2C28}
+  .btn-cobalt{background:var(--cobalt);color:#fff}
+  .btn-cobalt:hover{background:var(--cobalt-dark)}
   .btn-ghost{background:var(--card);border-color:var(--line-strong);color:var(--ink)}
   .btn-ghost:hover{border-color:var(--ink)}
   .btn-quiet{color:var(--muted)}
@@ -311,7 +313,7 @@
   .cta-panel .demo-tag{margin-left:0}
   .cta-panel h2{max-width:16em;margin-left:auto;margin-right:auto}
   .cta-panel .lede{margin-left:auto;margin-right:auto}
-  .cta-panel .btn{margin-top:28px;height:50px;padding:0 20px;font-size:14.5px;border-radius:11px}
+  .cta-panel .btn{margin-top:28px;height:48px;padding:0 20px;border-radius:10px}
 
   footer{padding:34px 0 44px}
   .foot-in{
@@ -322,12 +324,12 @@
   .foot-in p{font-size:13px;color:var(--muted)}
   .foot-in .right{margin-left:auto}
 
+  @media (max-width:560px){.topbar-in .btn{padding:0 12px;font-size:13.5px}}
   @media (max-width:680px){
     .wrap{padding:0 16px}
     .topbar-in{gap:8px;min-height:60px}
     .brand img{height:38px}
     .nav a{padding:8px 8px}
-    .topbar .btn{padding:0 13px;height:38px}
     .hero{padding:42px 0 18px}
     .hero-sub{font-size:16px}
     .panel-zone{padding:8px 12px}
