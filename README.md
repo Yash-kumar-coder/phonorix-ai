@@ -7,7 +7,7 @@ Use Node 22 or 24. Run `npm ci` and `npm run dev`. Open http://localhost:3000. N
 | `/`, `/demo` | Product overview and interactive demo with an owner-supplied video |
 | `/pricing`, `/privacy`, `/terms` | Beta pricing, privacy and terms |
 | `/login`, `/signup`, `/forgot-password` | Validated account form previews |
-| `/onboarding` | Optional three-step demo setup |
+| `/onboarding` | Placeholder with a skip link to the demo dashboard |
 | `/dashboard` | Approval Replies, founder post drafts, Activity, Product and Settings |
 | `/auth` | Legacy redirect to login |
 | `/sitemap.xml`, `/robots.txt` | Public discovery and crawl guidance |
@@ -15,7 +15,7 @@ Use Node 22 or 24. Run `npm ci` and `npm run dev`. Open http://localhost:3000. N
 
 ## Demo boundaries
 
-All posts, authors, scores, rules and times are examples. Activity calculates review totals from current demo decisions. Per-post engagement uses — for unavailable data. Dashboard intent is a three-signal text check explained below Approval Replies. Demo setup passes product description and platform choices once through session storage to the workspace. Decisions reset when the page reloads. The dashboard uses the Vercel AI SDK to stream prewritten replies locally after product changes. The Muse demo reveals its own example replies with the original timing. No model requests, live scans, posting, DMs, email collection or billing occur. Approval only changes the displayed state. LinkedIn always requires manual sharing.
+All posts, authors, scores, rules and times are examples. Activity calculates review totals from current demo decisions. Per-post engagement uses — for unavailable data. Dashboard intent is a three-signal text check explained below Approval Replies. Decisions reset when the page reloads. The dashboard uses the Vercel AI SDK to stream prewritten replies locally after product changes. The Muse demo reveals its own example replies with the original timing. No model requests, live scans, posting, DMs, email collection or billing occur. Approval only changes the displayed state. LinkedIn always requires manual sharing.
 
 ## Supabase integration pending
 

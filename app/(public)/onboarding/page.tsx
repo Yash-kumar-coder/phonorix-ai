@@ -1,15 +1,16 @@
-import Onboarding from "../../../components/onboarding";
+import Link from "next/link";
 import { PublicPage, pageMetadata } from "../../../components/public-page";
 export const metadata = pageMetadata(
-  "Set up your product",
-  "Try the Phonorix AI setup and scan preview with demo data.",
+  "Onboarding",
+  "Skip setup and open the Phonorix AI demo dashboard.",
   "/onboarding",
   false,
 );
 export default function Page() {
   return (
-    <PublicPage title="Set up your product" narrow>
-      <Onboarding />
+    <PublicPage title="Onboarding" narrow>
+      <p>Setup is coming soon. You can explore the demo dashboard now.</p>
+      <Link className="primary-cta" href="/dashboard">Skip to demo dashboard</Link>
     </PublicPage>
   );
 }

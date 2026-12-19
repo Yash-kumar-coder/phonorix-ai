@@ -2,7 +2,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages -- Full navigation resets the standalone Muse pages and their animation loops. */
 import "../app/style.css";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
   ArrowRight,
@@ -403,24 +403,6 @@ function Workspace() {
     [showMetrics, show] = useState(true),
     [saved, save] = useState(false);
   const [enabled, setEnabled] = useState<string[]>([...platforms]);
-  useEffect(() => {
-    try {
-      const stored = sessionStorage.getItem("phonorix-onboarding");
-      if (!stored) return;
-      sessionStorage.removeItem("phonorix-onboarding");
-      const { description, selected } = JSON.parse(stored);
-      if (typeof description !== "string" || !description.trim() || description.length > 200 || !Array.isArray(selected)) return;
-      const selectedPlatforms = platforms.filter(platform => selected.includes(platform));
-      if (!selectedPlatforms.length) return;
-      const nextProfile = sample.map((value, index) => index === 1 ? description : value);
-      setEnabled(selectedPlatforms);
-      generate(nextProfile);
-      setItems(scan(description));
-      setLaunches(launchesFor(nextProfile));
-    } catch {
-      // The workspace can still run with its example data.
-    }
-  }, []);
   async function start(p: string) {
     warn("");
     const results = scan(p);

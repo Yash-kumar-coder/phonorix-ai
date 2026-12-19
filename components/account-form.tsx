@@ -111,7 +111,7 @@ export default function AccountForm({
         )}
       </div>
       <Link href={signup ? "/onboarding" : "/dashboard"}>
-        {signup ? "Try demo onboarding" : "Open demo dashboard"}
+        {signup ? "Continue to demo setup" : "Open demo dashboard"}
       </Link>
     </>
   );

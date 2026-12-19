@@ -51,6 +51,8 @@ try {
   await click("Find my customers");
   await p.getByText("Try the demo", { exact: false }).click();
   const supported = ["Reddit", "LinkedIn"];
+  await p.locator("#findBtn").click();
+  await p.locator("#queue .post-card.in").nth(1).waitFor();
   assert.deepEqual(
     await p.locator(".scan-pill span:nth-child(2)").allTextContents(),
     supported,
@@ -187,14 +189,12 @@ try {
   await p.getByRole("checkbox").check();
   await click("Sign up");
   await p.getByRole("status").getByText(/details were not sent/).waitFor();
-  await p.getByText("Try demo onboarding").click();
-  await p.getByLabel("Describe your product").fill("Invoice reminders for local freelancers");
-  await click("Choose platforms");
-  await p.getByRole("checkbox", { name: "Reddit" }).uncheck();
-  await click("Preview first scan");
-  await p.getByText("Open demo dashboard").click();
-  await p.locator("article").first().waitFor();
-  assert.deepEqual(await p.locator("article .source strong").allTextContents(), ["LinkedIn"]);
+  await p.getByRole("link", { name: "Continue to demo setup" }).click();
+  await p.getByRole("heading", { name: "Onboarding" }).waitFor();
+  await p.getByRole("link", { name: "Skip to demo dashboard" }).click();
+  await p.getByRole("heading", { name: "Approval Replies" }).waitFor();
+  await p.locator("article .source strong").nth(1).waitFor();
+  assert.deepEqual(await p.locator("article .source strong").allTextContents(), supported);
   assert.deepEqual(consoleErrors, []);
   console.log("Passed");
 } finally {
