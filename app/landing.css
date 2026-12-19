@@ -36,12 +36,6 @@
   p{margin:0}
 
   /* ---------- top bar ---------- */
-  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;letter-spacing:-.03em;font-size:17px;white-space:nowrap;color:var(--ink)}
-  .brand svg{display:block}
-  /* locked Phonorix AI mark: tapered swoosh Orbit P + diamond satellite */
-  .brand-mark{height:30px;width:auto;flex:none}
-  .brand-ai{font-weight:400;font-size:.66em;letter-spacing:-.01em;margin-left:.24em}
-  footer .brand-mark{height:26px}
   .btn{
     display:inline-flex;align-items:center;justify-content:center;gap:7px;
     font:inherit;font-size:14px;font-weight:500;line-height:1;
@@ -469,34 +463,6 @@
   .cta-panel h2{font-size:clamp(30px,3.4vw,42px)}
   .cta-panel .sub{margin-top:16px;font-size:15.5px;line-height:1.65;color:#A9A79E;max-width:26em}
   .cta-panel .btn{height:48px;padding:0 20px;border-radius:10px}
-  footer{margin:64px 56px 0;border-top:1px solid var(--line-strong)}
-  .footer-in{display:flex;align-items:center;gap:24px;padding:26px 0 34px;flex-wrap:wrap}
-  .footer-in .tag{font-size:13.5px;color:var(--muted)}
-  .footer-in nav{margin-left:auto;display:flex;gap:4px}
-  .footer-in nav a{font-size:13.5px;color:var(--muted);text-decoration:none;padding:8px 10px;border-radius:8px;display:inline-flex;align-items:center;min-height:36px}
-  .footer-in nav a:hover{color:var(--ink);background:var(--wash)}
-  .footer-in .copy{width:100%;font-size:12.5px;color:var(--faint)}
-  .footer-positioning{
-    width:100%;display:flex;align-items:flex-start;gap:9px;
-    font-size:13px;line-height:1.55;color:var(--muted);
-  }
-  .footer-positioning .green-dot{
-    width:6px;height:6px;border-radius:50%;background:#22C55E;flex:none;margin-top:7px;
-    box-shadow:0 0 0 3px rgba(34,197,94,.12);
-  }
-
-
-
-  /* ---------- gentle scroll reveal ---------- */
-  .reveal{opacity:0;transform:translateY(18px);transition:opacity .7s ease,transform .7s cubic-bezier(.22,.8,.24,1),box-shadow .25s ease,border-color .25s ease}
-  .reveal.in{opacity:1;transform:none}
-  .post-card,.pipe-card,.feature,.step{transition:transform .55s cubic-bezier(.22,.8,.24,1),box-shadow .25s ease,border-color .25s ease,opacity .7s ease}
-  .post-card.in:hover,.pipe-card.in:hover,.feature.in:hover,.step.in:hover{
-    transform:translateY(-4px);border-color:var(--line-strong);
-    box-shadow:0 2px 4px rgba(22,22,19,.04),0 16px 32px -20px rgba(22,22,19,.25);
-  }
-
-  /* ---------- responsive ---------- */
   @media (max-width:1020px){
     .hero-grid{grid-template-columns:1fr;gap:52px}
     .hero-visual{max-width:560px}
@@ -512,7 +478,6 @@
     #problem{padding-top:20px}
     section > .wrap{padding:52px 32px}
     .cta{padding:10px 14px 0}
-    footer{margin:48px 32px 0}
     .sec-head{grid-template-columns:1fr;gap:18px;margin-bottom:40px}
     .sec-head .lede{justify-self:start}
     .problem-grid,.faq-grid{grid-template-columns:1fr;gap:44px}
@@ -530,11 +495,7 @@
     .cta{padding:8px 10px 0}
     .cta > .wrap{padding:0}
     .cta-panel{border-radius:20px;padding:38px 22px}
-    footer{margin:40px 10px 0}
     .hero{padding:48px 0 64px}
-    .brand{gap:8px;font-size:15.5px}
-    .brand-mark{height:27px}
-    footer .brand-mark{height:24px}
     .link-form{flex-direction:column}
     .link-form .btn{width:100%}
     .steps{grid-template-columns:1fr}
@@ -630,10 +591,7 @@
 .t0{left:2%;top:-66px}
 .t1{right:5%;top:-60px}
 .t2{right:14%;top:auto;bottom:-68px}
-.brand img{height:45px}
-footer .brand img{height:38px}
 @media(max-width:1020px){.tile{width:42px}.tile .badge{font-size:21px}.t0,.t1{top:-44px}.t2{bottom:-49px}}
-@media(max-width:560px){.brand img{height:36px}}
 @media(max-width:365px){.approval-head{flex-wrap:wrap}.thread-meta{flex-wrap:wrap}}
 
 .roadmap{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}

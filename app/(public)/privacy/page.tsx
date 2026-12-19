@@ -1,0 +1,33 @@
+import { PublicPage, pageMetadata } from "../../../components/public-page";
+export const metadata = pageMetadata(
+  "Privacy Policy",
+  "How Phonorix AI handles product and account information.",
+  "/privacy",
+);
+export default function Page() {
+  return (
+    <PublicPage title="Privacy Policy">
+      <div className="public-card">
+        <h2>Information you enter</h2>
+        <p>
+          The public demo uses example conversations. Product details you enter
+          are used to display the demo in your browser. Account forms do not
+          send credentials in this preview.
+        </p>
+        <h2>When accounts are connected</h2>
+        <p>
+          Your account email will identify your account. Your product
+          description will be used to prepare relevant opportunities and drafts.
+          Phonorix AI does not sell personal data.
+        </p>
+        <h2>Approval and control</h2>
+        <p>
+          Nothing posts without your approval. LinkedIn sharing is manual, and
+          the demo never posts.
+        </p>
+        <h2>Contact</h2>
+        <p>Privacy contact email is pending owner confirmation.</p>
+      </div>
+    </PublicPage>
+  );
+}

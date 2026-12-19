@@ -13,13 +13,42 @@
     .topbar-in{gap:10px;padding-inline:18px}
     .topbar .brand img{height:36px}
     .nav a{padding:8px 7px}
-    .topbar-in .btn{padding:0 12px;font-size:13.5px}
   }
 @media(max-width:410px){
  .topbar-in{gap:5px;padding-inline:12px}
  .topbar .brand img{height:32px}
- .topbar .nav{gap:0}
- .topbar .nav a{padding:8px 6px;font-size:13px}
- .topbar .btn{padding:0 9px;font-size:13px;white-space:nowrap}
 }
-@media(max-width:345px){.topbar .brand img{height:28px}.topbar .nav a{padding-inline:4px}}
+@media(max-width:345px){.topbar .brand img{height:28px}}
+
+.primary-cta {
+  display:inline-flex;align-items:center;justify-content:center;height:38px;padding:0 16px;
+  border:1px solid transparent;border-radius:9px;background:#2B5CFF;color:white;
+  font-size:14px;font-weight:500;text-decoration:none;white-space:nowrap;
+  transition:background .15s ease;
+}
+.primary-cta:hover{background:#1E47D6;color:white}
+.mobile-navigation{display:none}
+.site-footer{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:24px 40px;
+  max-width:1132px;margin:64px auto 0;padding:24px;border-top:1px solid #D8D4C8;
+  font-size:14px;color:#514F48;
+}
+.site-footer img{display:block;width:auto;height:38px}
+.site-footer nav{display:grid;align-content:start;gap:6px}
+.site-footer a{color:inherit}
+.site-footer small{grid-column:1/-1}
+@media(max-width:680px){
+  .topbar-in{gap:8px;padding-inline:12px}
+  .topbar .nav{display:none}
+  .mobile-navigation{display:block;margin-left:auto}
+  .mobile-navigation summary{cursor:pointer;padding:6px;font-size:14px}
+  .mobile-navigation nav{
+    position:absolute;top:59px;right:12px;display:grid;padding:8px;
+    background:#fff;border:1px solid #D8D4C8;border-radius:9px;
+  }
+  .mobile-navigation a{padding:8px 16px;color:#161613;text-decoration:none}
+  .mobile-navigation a[aria-current="page"]{background:#EFEEE7;border-radius:6px}
+  .topbar .primary-cta{padding-inline:8px;font-size:13px}
+  .site-footer{grid-template-columns:1fr 1fr;margin-inline:12px;padding-inline:12px}
+  .site-footer>div{grid-column:1/-1}
+}

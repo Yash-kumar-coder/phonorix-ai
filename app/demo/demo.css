@@ -304,15 +304,6 @@
   .cta-panel .lede{margin-left:auto;margin-right:auto}
   .cta-panel .btn{margin-top:28px;height:48px;padding:0 20px;border-radius:10px}
 
-  footer{padding:34px 0 44px}
-  .foot-in{
-    display:flex;align-items:center;gap:18px;flex-wrap:wrap;
-    border-top:1px solid var(--line);padding-top:26px;
-  }
-  .foot-in img{height:38px;width:auto;display:block}
-  .foot-in p{font-size:13px;color:var(--muted)}
-  .foot-in .right{margin-left:auto}
-
   @media (max-width:680px){
     .wrap{padding:0 16px}
     .hero{padding:42px 0 18px}
@@ -330,7 +321,6 @@
     .stamp{top:auto;bottom:74px;right:12px}
     .card-actions{gap:6px;flex-wrap:nowrap}
     .card-actions .btn{padding:0 12px;font-size:13.5px}
-    .foot-in .right{margin-left:0;width:100%}
     @keyframes radar-x{
       0%{transform:translateX(-130px)}
       100%{transform:translateX(680px)}

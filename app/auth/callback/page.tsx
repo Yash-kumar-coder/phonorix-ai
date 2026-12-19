@@ -22,7 +22,7 @@ export default function Callback() {
   }, []);
   return (
     <main className="workspace">
-      {failed ? <a href="/auth">Sign-in failed. Try again</a> : "Signing in…"}
+      {failed ? <a href="/login">Sign-in failed. Try again</a> : "Signing in…"}
     </main>
   );
 }

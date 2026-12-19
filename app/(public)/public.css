@@ -1,0 +1,25 @@
+body{margin:0}
+.public-page{
+  --line:#E6E3DB;--ink:#161613;--muted:#57554e;--wash:#EFEEE7;
+  min-height:100vh;background:#F7F6F2;color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;
+}
+.public-page *{box-sizing:border-box}
+.public-main{width:min(100% - 32px, 900px);margin:0 auto;padding:clamp(40px,8vw,96px) 0 0}
+.public-main.narrow{max-width:510px}
+.public-main h1{font-size:clamp(2rem,5vw,3.75rem);line-height:1.05;letter-spacing:-.055em;margin:0 0 16px}
+.public-main h2{letter-spacing:-.025em;margin:0 0 10px}
+.public-main p{color:var(--muted)}
+.public-main a:not(.primary-cta){color:var(--ink);text-underline-offset:3px}
+.public-card{padding:clamp(18px,4vw,30px);border:1px solid var(--line);border-radius:16px;background:white;margin:16px 0}
+.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
+.public-form{display:grid;gap:14px}
+.public-form label{display:grid;gap:5px;font-size:14px;font-weight:500}
+.public-form input:not([type=checkbox]),.public-form textarea{
+  width:100%;min-height:42px;padding:9px 12px;border:1px solid #BEBBB1;border-radius:8px;font:inherit;background:white;
+}
+.public-form .check{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.public-form button,.public-main summary{cursor:pointer}
+.public-form .secondary{min-height:38px;background:white;border:1px solid #BEBBB1;border-radius:9px;font:inherit}
+.public-form .notice{margin:0;padding:9px 12px;background:var(--wash);border-radius:8px}
+.public-page :focus-visible{outline:2px solid #1E47D6;outline-offset:3px}
+.public-main details{border-top:1px solid var(--line);padding:12px 0}

@@ -1,4 +1,4 @@
-import Site from "../../components/site";
+import { redirect } from "next/navigation";
 export default function Page() {
-  return <Site page="auth" />;
+  redirect("/login");
 }
