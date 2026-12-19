@@ -6,7 +6,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: "*",
       allow: "/",
-      disallow: ["/auth/callback", "/dashboard", "/onboarding"],
+      disallow: ["/auth/callback", "/dashboard"],
     },
     sitemap: new URL("/sitemap.xml", siteUrl).href,
   };

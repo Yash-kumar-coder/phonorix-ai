@@ -43,7 +43,7 @@ export function Header({ current }: { current?: string }) {
           <summary>Menu</summary>
           <nav aria-label="Mobile navigation">{navigation}</nav>
         </details>
-        <a className="primary-cta" href="/signup">
+        <a className="primary-cta" href="/dashboard">
           Get started
         </a>
       </div>

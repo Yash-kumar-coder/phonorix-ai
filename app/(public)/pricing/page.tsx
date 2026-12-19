@@ -16,7 +16,7 @@ export default function Page() {
             Explore example conversations, edit drafted replies, and decide
             which ones to approve.
           </p>
-          <Link className="primary-cta" href="/signup">
+          <Link className="primary-cta" href="/dashboard">
             Get started
           </Link>
         </section>
@@ -58,7 +58,7 @@ export default function Page() {
         </p>
       </details>
       <p>
-        <Link className="primary-cta" href="/signup">
+        <Link className="primary-cta" href="/dashboard">
           Get started
         </Link>
       </p>

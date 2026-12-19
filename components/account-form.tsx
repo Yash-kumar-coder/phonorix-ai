@@ -13,6 +13,10 @@ export default function AccountForm({
   const reset = mode === "reset";
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (signup) {
+      window.location.assign("/dashboard");
+      return;
+    }
     setMessage(
       reset
         ? "Password reset is unavailable until authentication is connected. No email was sent."
@@ -77,7 +81,7 @@ export default function AccountForm({
             </label>
           )}
           <button className="primary-cta">
-            {reset ? "Send reset link" : signup ? "Sign up" : "Log in"}
+            {reset ? "Send reset link" : signup ? "Continue to demo dashboard" : "Log in"}
           </button>
           {!reset && (
             <button
@@ -110,8 +114,8 @@ export default function AccountForm({
           </p>
         )}
       </div>
-      <Link href={signup ? "/onboarding" : "/dashboard"}>
-        {signup ? "Continue to demo setup" : "Open demo dashboard"}
+      <Link href="/dashboard">
+        Open demo dashboard
       </Link>
     </>
   );

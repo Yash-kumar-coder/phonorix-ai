@@ -25,11 +25,14 @@ try {
   p.on("console", message => {
     if (message.type() === "error" && !message.text().includes("404")) consoleErrors.push(message.text());
   });
-  for (const route of ["/", "/demo/", "/pricing", "/privacy", "/terms", "/login", "/signup", "/forgot-password", "/onboarding", "/dashboard/", "/missing-page"]) {
+  for (const route of ["/", "/demo/", "/pricing", "/privacy", "/terms", "/login", "/signup", "/forgot-password", "/dashboard/", "/onboarding", "/missing-page"]) {
     const response = await p.goto(route);
-    assert.equal(response.status(), route === "/missing-page" ? 404 : 200);
+    assert.equal(response.status(), ["/missing-page", "/onboarding"].includes(route) ? 404 : 200);
     if (route !== "/dashboard/") {
       assert.equal(await p.locator("footer.site-footer").count(), 1);
+    }
+    for (const cta of await p.getByRole("link", { name: "Get started", exact: true }).all()) {
+      assert.equal(await cta.getAttribute("href"), "/dashboard");
     }
     if (route === "/pricing") {
       await p.getByRole("heading", { name: "Paid plans — Later" }).waitFor();
@@ -190,11 +193,7 @@ try {
   await p.getByLabel("Email", { exact: true }).fill("demo@example.com");
   await p.getByLabel("Password", { exact: true }).fill("example-only");
   await p.getByRole("checkbox").check();
-  await click("Sign up");
-  await p.getByRole("status").getByText(/details were not sent/).waitFor();
-  await p.getByRole("link", { name: "Continue to demo setup" }).click();
-  await p.getByRole("heading", { name: "Onboarding" }).waitFor();
-  await p.getByRole("link", { name: "Skip to demo dashboard" }).click();
+  await click("Continue to demo dashboard");
   await p.getByRole("heading", { name: "Approval Replies" }).waitFor();
   await p.locator("article .source strong").nth(1).waitFor();
   assert.deepEqual(await p.locator("article .source strong").allTextContents(), supported);
