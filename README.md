@@ -8,7 +8,7 @@ Use Node 22 or 24. Run `npm ci` and `npm run dev`. Open http://localhost:3000. N
 | `/pricing`, `/privacy`, `/terms` | Beta pricing, privacy and terms |
 | `/login`, `/signup`, `/forgot-password` | Validated account form previews |
 | `/onboarding` | Placeholder with a skip link to the demo dashboard |
-| `/dashboard` | Approval Replies, founder post drafts, Activity, Product and Settings |
+| `/dashboard` | Approval Replies, Activity, Product and Settings |
 | `/auth` | Legacy redirect to login |
 | `/sitemap.xml`, `/robots.txt` | Public discovery and crawl guidance |
 | Unknown URL | Branded HTTP 404 |

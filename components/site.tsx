@@ -24,7 +24,6 @@ import {
   Sparkles,
   LockKeyhole,
   Inbox,
-  Rocket,
   ChartColumn,
   Package,
   Settings,
@@ -80,15 +79,8 @@ function Badge({ i }: { i: number }) {
 type Item = ReturnType<typeof scan>[number] & {
   status?: "Approved" | "Rejected";
   edit?: string;
-  launch?: boolean;
 };
-const tabs = [
-  "Approval Replies",
-  "Founder post drafts",
-  "Activity",
-  "Product",
-  "Settings",
-];
+const tabs = ["Approval Replies", "Activity", "Product", "Settings"];
 const fields = [
   "Name",
   "One-line description",
@@ -167,20 +159,12 @@ function Card({
       <div className="source row">
         <Badge i={i} />
         <strong>{item.platform}</strong>
-        <span>
-          {item.launch
-            ? ["r/SideProject", "Professional update"][i]
-            : item.source}
-        </span>
+        <span>{item.source}</span>
         {item.status === "Rejected" ? (
           <>
             <b role="status">Rejected</b>
             {undo}
           </>
-        ) : item.launch ? (
-          <small className="right">
-            {i === 1 ? "Assisted mode" : "Launch draft"}
-          </small>
         ) : (
           <span
             className="score"
@@ -193,11 +177,9 @@ function Card({
       </div>
       {item.status !== "Rejected" && (
         <div className="content">
-          {!item.launch && (
-            <p className="question">
-              <mark>{item.question}</mark> {item.context}
-            </p>
-          )}
+          <p className="question">
+            <mark>{item.question}</mark> {item.context}
+          </p>
           <p className="rule">
             <ShieldCheck />
             <span>
@@ -207,7 +189,7 @@ function Card({
           <div className="draft">
             <small>
               <Sparkles />
-              {item.launch ? "Launch post" : "Drafted reply"} · in your voice
+              Drafted reply · in your voice
             </small>
             {item.edit !== undefined ? (
               <textarea
@@ -341,16 +323,13 @@ function Activity({ items }: { items: Item[] }) {
           supplied no data.
         </p>
         {visible.map((x) => (
-          <div className="record" key={x.platform + !!x.launch}>
+          <div className="record" key={x.platform}>
             <div className="row">
               <Badge i={platforms.indexOf(x.platform)} />
               <strong>{x.platform}</strong>
-              <small>
-                {x.launch ? "Launch post" : "Reply"} ·{" "}
-                {x.status || "Needs approval"}
-              </small>
+              <small>Reply · {x.status || "Needs approval"}</small>
             </div>
-            <p>{x.launch ? x.reply : x.question}</p>
+            <p>{x.question}</p>
             <Metrics />
           </div>
         ))}
@@ -358,43 +337,11 @@ function Activity({ items }: { items: Item[] }) {
     </>
   );
 }
-function launchesFor(profile: string[]): Item[] {
-  const [name, description, audience, problem] = profile;
-  return scan(name).map((x, i) => ({
-    ...x,
-    launch: true,
-    rule: [
-      "Share your build story and ask for feedback. Check the thread rules before linking.",
-      x.rule,
-    ][i],
-    reply: [
-      "I kept hearing about the same problem from " +
-        audience +
-        ": " +
-        problem +
-        ". That’s why I built " +
-        name +
-        ". The idea is simple: " +
-        description +
-        ". How are you handling this today?",
-      "I’m introducing " +
-        name +
-        ", built for " +
-        audience +
-        ". Our focus is helping people with " +
-        problem +
-        ". " +
-        description +
-        ". I’d welcome feedback from anyone working through this challenge.",
-    ][i].replace(/\.\./g, "."),
-  }));
-}
 function Workspace() {
   const [tab, select] = useState(0),
     [menu, toggle] = useState(false),
     [profile, generate] = useState(sample),
     [items, setItems] = useState<Item[]>(() => scan(sample[0])),
-    [launches, setLaunches] = useState<Item[]>(() => launchesFor(sample)),
     [filter, filterBy] = useState("All"),
     [status, setStatus] = useState(states[0]),
     [error, warn] = useState(""),
@@ -433,15 +380,15 @@ function Workspace() {
     }
     setBusy(false);
   }
-  const launch = tab === 1,
-    list = launch ? launches : items;
-  const visible = list.filter(
+  const visible = items.filter(
     (x) =>
       enabled.includes(x.platform) &&
       (filter === "All" || x.platform === filter) &&
       (status === states[0] || status === (x.status || "Needs approval")),
   );
-  const pending = items.filter((x) => enabled.includes(x.platform) && !x.status).length;
+  const pending = items.filter(
+    (x) => enabled.includes(x.platform) && !x.status,
+  ).length;
   function go(i: number) {
     select(i);
     toggle(false);
@@ -467,7 +414,7 @@ function Workspace() {
         <nav aria-label="Dashboard" className={menu ? "open" : ""}>
           <small>Workspace</small>
           {tabs.map((name, i) => {
-            const Icon = [Inbox, Rocket, ChartColumn, Package, Settings][i];
+            const Icon = [Inbox, ChartColumn, Package, Settings][i];
             return (
               <Button
                 key={name}
@@ -484,7 +431,7 @@ function Workspace() {
           })}
         </nav>
         <div className="bottom">
-          <button onClick={() => go(3)}>
+          <button onClick={() => go(2)}>
             <Package />
             <span>
               <small>Product</small>
@@ -505,9 +452,10 @@ function Workspace() {
               {paused || !enabled.length ? "Paused" : "Demo scanning"}
             </span>
             <div className="row networks">
-              {platforms.map((name, i) => (
-                enabled.includes(name) && <Badge key={name} i={i} />
-              ))}
+              {platforms.map(
+                (name, i) =>
+                  enabled.includes(name) && <Badge key={name} i={i} />,
+              )}
             </div>
           </div>
           <small className="tag">Demo data</small>
@@ -518,14 +466,13 @@ function Workspace() {
             {
               [
                 "Read the highlighted line, check the draft, and decide. Nothing posts without you. X is coming soon.",
-                "Introduce your product in the voice of each community.",
                 "Track your reviews and see what each platform reports.",
-                "Describe your product once to shape your replies and founder post drafts.",
+                "Describe your product once to shape your reply drafts.",
                 "Control your demo workspace and review the publishing rules.",
               ][tab]
             }
           </p>
-          {tab < 2 && (
+          {tab === 0 && (
             <>
               <div className="filters">
                 <div role="group" aria-label="Platform">
@@ -557,9 +504,7 @@ function Workspace() {
                 </label>
               </div>
               <div className="summary">
-                <small aria-live="polite">
-                  {visible.length} {launch ? "launch drafts" : "conversations"}
-                </small>
+                <small aria-live="polite">{visible.length} conversations</small>
                 <span>
                   <LockKeyhole />
                   Nothing posts without your approval
@@ -575,7 +520,7 @@ function Workspace() {
                   </h2>
                   <p>
                     {status === "Posted"
-                      ? "Approvals stay in this demo. No replies or launch posts are sent."
+                      ? "Approvals stay in this demo. No replies are sent."
                       : "Try a different platform or review status."}
                   </p>
                   <Button variant="outline" onClick={() => go(tab)}>
@@ -585,32 +530,34 @@ function Workspace() {
               )}
               {visible.map((item) => (
                 <Card
-                  key={tab + item.platform}
+                  key={item.platform}
                   item={item}
-                  busy={!launch && busy}
+                  busy={busy}
                   showMetrics={showMetrics}
                   update={(x) =>
-                    (launch ? setLaunches : setItems)(
-                      list.map((y) => (y.platform === item.platform ? x : y)),
+                    setItems((current) =>
+                      current.map((y) => (y.platform === x.platform ? x : y)),
                     )
                   }
                 />
               ))}
-              {!launch && (
-                <details>
-                  <summary>How is intent scored?</summary>
-                  <p>
-                    Each demo post earns one point for a question mark, one for
-                    a request phrase and one for naming a specific tool or need.
-                    All three signals indicate high intent. This is a text
-                    check, not a probability of purchase.
-                  </p>
-                </details>
-              )}
+              <details>
+                <summary>How is intent scored?</summary>
+                <p>
+                  Each demo post earns one point for a question mark, one for a
+                  request phrase and one for naming a specific tool or need. All
+                  three signals indicate high intent. This is a text check, not
+                  a probability of purchase.
+                </p>
+              </details>
             </>
           )}
-          {tab === 2 && <Activity items={[...items, ...launches].filter(item => enabled.includes(item.platform))} />}
-          {tab === 3 && (
+          {tab === 1 && (
+            <Activity
+              items={items.filter((item) => enabled.includes(item.platform))}
+            />
+          )}
+          {tab === 2 && (
             <>
               <section>
                 <h2>Product details</h2>
@@ -630,7 +577,6 @@ function Workspace() {
                     if (values.some((v, i) => v !== profile[i])) {
                       generate(values);
                       void start(values[1]);
-                      setLaunches(launchesFor(values));
                     }
                     save(true);
                   }}
@@ -660,20 +606,38 @@ function Workspace() {
                     Changing details replaces the current demo drafts and review
                     decisions. Changes stay on this page.
                   </p>
-                  <Button disabled={busy}>{busy ? "Preparing demo replies…" : "Generate marketing profile"}</Button>
+                  <Button disabled={busy}>
+                    {busy
+                      ? "Preparing demo replies…"
+                      : "Generate marketing profile"}
+                  </Button>
                 </form>
               </section>
               <section>
                 <h2>Platforms</h2>
-                {platforms.map(platform => (
+                {platforms.map((platform) => (
                   <label className="setting" key={platform}>
-                    {platform}{platform === "LinkedIn" ? " · Assisted" : ""}
-                    <input type="checkbox" role="switch" checked={enabled.includes(platform)}
-                      onChange={event => setEnabled(event.target.checked ? [...enabled, platform] : enabled.filter(value => value !== platform))} />
+                    {platform}
+                    {platform === "LinkedIn" ? " · Assisted" : ""}
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={enabled.includes(platform)}
+                      onChange={(event) =>
+                        setEnabled(
+                          event.target.checked
+                            ? [...enabled, platform]
+                            : enabled.filter((value) => value !== platform),
+                        )
+                      }
+                    />
                   </label>
                 ))}
-                {["X", "Indie Hackers", "Product Hunt"].map(platform => (
-                  <label className="setting" key={platform}>{platform} · Coming soon<input type="checkbox" disabled /></label>
+                {["X", "Indie Hackers", "Product Hunt"].map((platform) => (
+                  <label className="setting" key={platform}>
+                    {platform} · Coming soon
+                    <input type="checkbox" disabled />
+                  </label>
                 ))}
               </section>
               <section role="status">
@@ -702,18 +666,25 @@ function Workspace() {
               </section>
             </>
           )}
-          {tab === 4 && (
+          {tab === 3 && (
             <>
               <section>
                 <h2>Profile</h2>
                 <p>Demo workspace · No account profile is connected.</p>
-                <label className="setting">Email notifications <input type="checkbox" disabled /></label>
+                <label className="setting">
+                  Email notifications <input type="checkbox" disabled />
+                </label>
                 <p>Notifications require a connected account.</p>
               </section>
               <section>
                 <h2>Danger zone</h2>
-                <p>Account deletion becomes available when account management is connected.</p>
-                <Button variant="outline" disabled>Delete account</Button>
+                <p>
+                  Account deletion becomes available when account management is
+                  connected.
+                </p>
+                <Button variant="outline" disabled>
+                  Delete account
+                </Button>
               </section>
               <section>
                 <h2>Approval and safety</h2>
@@ -787,5 +758,9 @@ function Workspace() {
   );
 }
 export default function Site() {
-  return <MotionConfig reducedMotion="user"><Workspace /></MotionConfig>;
+  return (
+    <MotionConfig reducedMotion="user">
+      <Workspace />
+    </MotionConfig>
+  );
 }

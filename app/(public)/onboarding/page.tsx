@@ -10,7 +10,9 @@ export default function Page() {
   return (
     <PublicPage title="Onboarding" narrow>
       <p>Setup is coming soon. You can explore the demo dashboard now.</p>
-      <Link className="primary-cta" href="/dashboard">Skip to demo dashboard</Link>
+      <Link className="primary-cta" href="/dashboard">
+        Skip to demo dashboard
+      </Link>
     </PublicPage>
   );
 }

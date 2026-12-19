@@ -7,6 +7,9 @@ export const metadata = pageMetadata(
 export default function Page() {
   return (
     <PublicPage title="Privacy Policy">
+      <p>
+        Last updated <time dateTime="2026-12-19">19 December 2026</time>
+      </p>
       <div className="public-card">
         <h2>Information you enter</h2>
         <p>
