@@ -27,7 +27,7 @@ try {
   });
   for (const route of ["/", "/demo/", "/pricing", "/privacy", "/terms", "/login", "/signup", "/forgot-password", "/dashboard/", "/onboarding", "/missing-page"]) {
     const response = await p.goto(route);
-    assert.equal(response.status(), ["/missing-page", "/onboarding"].includes(route) ? 404 : 200);
+    assert.equal(response.status(), ["/missing-page", "/onboarding", "/pricing"].includes(route) ? 404 : 200);
     if (route !== "/dashboard/") {
       assert.equal(await p.locator("footer.site-footer").count(), 1);
     }
@@ -41,9 +41,10 @@ try {
       assert.deepEqual(await google.locator("svg path").evaluateAll(paths => paths.map(path => path.getAttribute("fill"))),
         ["#4285F4", "#34A853", "#FBBC05", "#EA4335"]);
     }
-    if (route === "/pricing") {
-      await p.getByRole("heading", { name: "Paid plans — Later" }).waitFor();
-      assert.doesNotMatch(await p.locator("main").innerText(), /₹\s*\d/);
+    assert.equal(await p.locator('a[href="/pricing"], a[href="/pricing/"]').count(), 0);
+    if (route === "/" || route === "/demo/") {
+      assert.match(await p.locator("main").textContent(), /Approval Replies/);
+      assert.doesNotMatch(await p.locator("main").textContent(), /approval queue/i);
     }
     if (route === "/privacy" || route === "/terms") {
       assert.equal(await p.locator("main time").getAttribute("datetime"), "2026-12-19");
@@ -181,9 +182,8 @@ try {
   await p.setViewportSize({ width: 390, height: 840 });
   await p.goto("/");
   await p.getByText("Menu", { exact: true }).click();
-  await p.getByRole("navigation", { name: "Mobile navigation" }).getByText("Pricing").click();
-  await p.getByRole("heading", { name: "Free while we’re in beta", exact: true }).first().waitFor();
-  assert.equal(await p.locator('link[rel=canonical]').getAttribute("href"), "https://phonorix-ai.vercel.app/pricing");
+  await p.getByRole("navigation", { name: "Mobile navigation" }).getByText("Demo").click();
+  assert.equal(await p.locator('link[rel=canonical]').getAttribute("href"), "https://phonorix-ai.vercel.app/demo");
   await p.getByRole("link", { name: "Privacy", exact: true }).click();
   await p.getByRole("heading", { name: "Privacy Policy", exact: true }).waitFor();
   await p.getByText("Menu", { exact: true }).click();

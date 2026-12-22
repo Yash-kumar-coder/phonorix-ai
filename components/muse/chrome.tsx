@@ -5,7 +5,6 @@ import "./header.css";
 const links = [
   ["Home", "/"],
   ["Demo", "/demo"],
-  ["Pricing", "/pricing"],
   ["Log in", "/login"],
 ];
 function Logo() {
@@ -64,7 +63,6 @@ export function Footer() {
       <nav aria-label="Product">
         <strong>Product</strong>
         <a href="/demo">Demo</a>
-        <a href="/pricing">Pricing</a>
       </nav>
       <nav aria-label="Legal">
         <strong>Legal</strong>

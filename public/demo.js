@@ -124,7 +124,7 @@
     scanPills.appendChild(pill);
   });
 
-  /* ---------- approval queue ---------- */
+  /* ---------- Approval Replies ---------- */
   function buildCard(post){
     var card = document.createElement("article");
     card.className = "post-card";

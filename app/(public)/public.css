@@ -11,7 +11,6 @@ body{margin:0}
 .public-main p{color:var(--muted)}
 .public-main a:not(.primary-cta){color:var(--ink);text-underline-offset:3px}
 .public-card{padding:clamp(18px,4vw,30px);border:1px solid var(--line);border-radius:16px;background:white;margin:16px 0}
-.plan-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
 .public-form{display:grid;gap:14px}
 .public-form label{display:grid;gap:5px;font-size:14px;font-weight:500}
 .public-form input:not([type=checkbox]),.public-form textarea{

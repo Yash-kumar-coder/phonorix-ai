@@ -5,7 +5,7 @@ Use Node 22 or 24. Run `npm ci` and `npm run dev`. Open http://localhost:3000. N
 | Route | Purpose |
 | --- | --- |
 | `/`, `/demo` | Product overview and interactive demo with an owner-supplied video |
-| `/pricing`, `/privacy`, `/terms` | Beta pricing, privacy and terms |
+| `/privacy`, `/terms` | Privacy and terms |
 | `/login`, `/signup`, `/forgot-password` | Validated account form previews |
 | `/dashboard` | Approval Replies, Activity, Product and Settings |
 | `/auth` | Legacy redirect to login |

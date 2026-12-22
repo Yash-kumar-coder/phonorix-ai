@@ -160,7 +160,7 @@
     productNote.innerHTML = "";
     var b = document.createElement("b"); b.textContent = label;
     productNote.appendChild(b);
-    productNote.appendChild(document.createTextNode(" — see how your approval queue works with sample posts."));
+    productNote.appendChild(document.createTextNode(" — see how Approval Replies work with sample posts."));
     var demo = document.createElement("a");
     demo.href="/demo/";
     demo.textContent=" Try the demo →";
