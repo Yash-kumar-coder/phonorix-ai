@@ -191,9 +191,10 @@
     position:absolute;right:2px;top:-46px;display:inline-flex;align-items:center;gap:6px;
     font-family:"Geist Mono",ui-monospace,Menlo,monospace;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
     color:var(--cobalt);border:1.5px solid var(--cobalt);border-radius:6px;padding:5px 9px;background:rgba(255,255,255,.9);
-    transform:rotate(-6deg) scale(1.6);opacity:0;pointer-events:none;
+    transform:rotate(-6deg) scale(1.6);opacity:0;visibility:hidden;pointer-events:none;
   }
-  .approval.is-approved .stamp{opacity:1;transform:rotate(-6deg) scale(1);transition:opacity .18s ease,transform .22s cubic-bezier(.2,1.6,.4,1)}
+  .approval.is-approved .stamp,.approval.is-rejected .stamp{opacity:1;visibility:visible;transform:rotate(-6deg) scale(1);transition:opacity .18s ease,transform .22s cubic-bezier(.2,1.6,.4,1)}
+  .approval.is-rejected .stamp{color:var(--ink);border-color:var(--ink)}
   .approval.is-approved #approveBtn{background:var(--ink)}
   .hero-caption{position:relative;z-index:1;margin-top:32px;font-size:13px;color:var(--muted);text-align:center}
 

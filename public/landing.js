@@ -39,6 +39,7 @@
     approveLabel:document.getElementById("approveLabel")
   };
 
+  var stamp = document.getElementById("stamp");
   var index = 0, timers = [], paused = false, userHold = false;
 
   function render(s){
@@ -55,13 +56,14 @@
     els.tone.textContent = s.tone;
     els.draft.textContent = s.draft;
     els.approveLabel.textContent = "Approve & post";
+    stamp.textContent = "Approved";
   }
   function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
   function at(ms, fn){ timers.push(setTimeout(fn, ms)); }
 
   function play(){
     clearTimers();
-    card.classList.remove("is-highlighted","has-draft","is-pressing","is-approved","swapping");
+    card.classList.remove("is-highlighted","has-draft","is-pressing","is-approved","is-rejected","swapping");
     render(scenarios[index]);
     if (reduced){
       card.classList.add("is-highlighted","has-draft","is-approved");
@@ -93,18 +95,22 @@
     at(3600, function(){ userHold = false; index = (index + 1) % scenarios.length; play(); });
   }
   document.getElementById("approveBtn").addEventListener("click", function(){
+    card.classList.remove("is-rejected");
     card.classList.add("is-highlighted","has-draft","is-approved");
+    stamp.textContent = "Approved";
     els.approveLabel.textContent = "Posted";
     holdThenResume();
   });
   document.getElementById("rejectBtn").addEventListener("click", function(){
-    userHold = true; clearTimers();
-    card.classList.add("swapping");
-    at(320, function(){ userHold = false; index = (index + 1) % scenarios.length; play(); });
+    card.classList.remove("is-approved","is-pressing","swapping");
+    card.classList.add("is-rejected");
+    stamp.textContent = "Rejected";
+    els.approveLabel.textContent = "Approve & post";
+    holdThenResume();
   });
   document.getElementById("editBtn").addEventListener("click", function(){
     card.classList.add("is-highlighted","has-draft");
-    card.classList.remove("is-approved");
+    card.classList.remove("is-approved","is-rejected");
     els.approveLabel.textContent = "Approve & post";
     els.draft.setAttribute("contenteditable","true");
     els.draft.focus();
@@ -151,22 +157,23 @@
     e.preventDefault();
     var raw = productInput.value.trim();
     if (!raw){
-      productNote.textContent = "Paste a link, or describe the product in a sentence — either works.";
+      productNote.textContent = "Enter a product link or a short description to continue.";
+      productInput.setAttribute("aria-invalid","true");
       productInput.focus();
       return;
     }
-    var label = raw.replace(/^https?:\/\//i,"").replace(/\/.*$/,"");
-    if (label.length > 42) label = label.slice(0,42) + "…";
-    productNote.innerHTML = "";
-    var b = document.createElement("b"); b.textContent = label;
-    productNote.appendChild(b);
-    productNote.appendChild(document.createTextNode(" — see how Approval Replies work with sample posts."));
-    var demo = document.createElement("a");
-    demo.href="/demo/";
-    demo.textContent=" Try the demo →";
-    demo.addEventListener("click", function(){ try {sessionStorage.setItem("description",raw)} catch {} });
-    productNote.appendChild(demo);
-    index = 0; userHold = false; play();
+    try {
+      sessionStorage.setItem("description",raw);
+    } catch {
+      productNote.textContent = "Could not carry your input to the demo. Open Demo and enter it there.";
+      return;
+    }
+    window.location.assign("/demo");
+  });
+
+  productInput.addEventListener("input", function(){
+    productNote.textContent = "";
+    productInput.removeAttribute("aria-invalid");
   });
 
   /* ---- existing intent highlights paint in on scroll + gentle reveal ----

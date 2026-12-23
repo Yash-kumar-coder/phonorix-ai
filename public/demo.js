@@ -316,32 +316,46 @@
   /* ---------- step 1 wiring ---------- */
   var input = $("productInput"), note = $("describeNote");
 
-  $("describeForm").addEventListener("submit", function(e){
-    e.preventDefault();
+  function submitDescription(){
     var desc = input.value.trim();
-    if (!desc){
-      note.textContent = "Describe your product in a line — or tap one of the ready examples.";
+    var words = desc.match(/\p{L}{2,}/gu) || [];
+    var productLink = /^(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:[/?#][^\s]*)?$/i.test(desc);
+    var hasDescription = desc.length >= 10 && new Set(words.map(function(word){ return word.toLowerCase(); })).size >= 3;
+    if (!productLink && !hasDescription){
+      note.textContent = "Enter a product website or a short description with at least three different words, such as \"Invoices for solo freelancers.\"";
+      input.setAttribute("aria-invalid","true");
       input.focus();
       return;
     }
     note.textContent = "";
+    input.removeAttribute("aria-invalid");
     runDemo(desc);
+  }
+
+  $("describeForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    submitDescription();
   });
 
   document.querySelectorAll("[data-example]").forEach(function(btn){
     btn.addEventListener("click", function(){
       var ex = EXAMPLES[btn.getAttribute("data-example")];
       input.value = ex.desc;
-      note.textContent = "";
-      runDemo(ex.desc);
+      submitDescription();
     });
   });
 
   try {
     var prior = sessionStorage.getItem("description");
     sessionStorage.removeItem("description");
-    if (prior) input.value = prior.slice(0,200);
+    if (prior) {
+      input.value = prior.slice(0,200);
+      submitDescription();
+    }
   } catch {}
-  input.addEventListener("input", function(){ note.textContent = ""; });
+  input.addEventListener("input", function(){
+    note.textContent = "";
+    input.removeAttribute("aria-invalid");
+  });
 
 })();

@@ -69,17 +69,25 @@ try {
   await fits();
   assert.equal(await p.locator(".sources .source-pill").count(), 2);
   assert.equal(await p.locator(".roadmap .soon").count(), 3);
+  await click("Find my customers");
+  await p.locator("#productNote").getByText(/Enter a product link/).waitFor();
+  await p.locator("#rejectBtn").click();
+  await p.locator("#stamp").getByText("Rejected", { exact: true }).waitFor();
   await p.getByLabel("Your product link").fill("A CRM for freelancers");
   await click("Find my customers");
-  await p.getByText("Try the demo", { exact: false }).click();
+  await p.waitForURL("**/demo");
   const supported = ["Reddit", "LinkedIn"];
   await p.waitForFunction(() => document.querySelector("#productInput")?.value === "A CRM for freelancers");
-  await p.locator("#findBtn").click();
   await p.locator("#queue .post-card.in").nth(1).waitFor();
   assert.deepEqual(
     await p.locator(".scan-pill span:nth-child(2)").allTextContents(),
     supported,
   );
+  await p.goto("/demo");
+  await p.locator("#productInput").fill("asdfghjkl");
+  await p.locator("#findBtn").click();
+  await p.locator("#describeNote").getByText(/at least three different words/).waitFor();
+  assert.equal(await p.locator("#queue .post-card").count(), 0);
   for (const name of ["Habit tracker", "AI video tool", "Invoice tool"]) {
     await click(name);
     await p.locator("#queue .post-card.in").nth(1).waitFor();
@@ -118,6 +126,7 @@ try {
   );
   assert.equal(await p.locator(".filters button").count(), 3);
   await click("Reddit");
+  await p.locator(".summary small").getByText("1 conversation", { exact: true }).waitFor();
   await click("Edit");
   await p.getByLabel("Edit draft").fill("Edited demo reply");
   await click("Save draft");

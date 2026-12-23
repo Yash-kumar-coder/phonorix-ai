@@ -465,7 +465,7 @@ function Workspace() {
           <p className="intro">
             {
               [
-                "Read the highlighted line, check the draft, and decide. Nothing posts without you. X is coming soon.",
+                "Read the highlighted line, check the draft, and decide. Nothing posts without you. Indie Hackers, Product Hunt and X are coming soon.",
                 "Track your reviews and see what each platform reports.",
                 "Describe your product once to shape your reply drafts.",
                 "Control your demo workspace and review the publishing rules.",
@@ -504,7 +504,7 @@ function Workspace() {
                 </label>
               </div>
               <div className="summary">
-                <small aria-live="polite">{visible.length} conversations</small>
+                <small aria-live="polite">{visible.length} {visible.length === 1 ? "conversation" : "conversations"}</small>
                 <span>
                   <LockKeyhole />
                   Nothing posts without your approval
@@ -633,7 +633,7 @@ function Workspace() {
                     />
                   </label>
                 ))}
-                {["X", "Indie Hackers", "Product Hunt"].map((platform) => (
+                {["Indie Hackers", "Product Hunt", "X"].map((platform) => (
                   <label className="setting" key={platform}>
                     {platform} · Coming soon
                     <input type="checkbox" disabled />
@@ -715,7 +715,7 @@ function Workspace() {
                   </div>
                 ))}
                 <div className="setting">
-                  <strong>X, Indie Hackers and Product Hunt</strong>
+                  <strong>Indie Hackers, Product Hunt and X</strong>
                   <span>Coming soon</span>
                 </div>
               </section>
