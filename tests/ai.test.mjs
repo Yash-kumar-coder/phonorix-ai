@@ -58,7 +58,7 @@ test("AI selection, keyword fallback, score validation and safe drafting", async
   }
   call.mock.mockImplementationOnce(async () => result({ reply: "https://spam.example" }));
   await assert.rejects(draft(product, post), /link/);
-  assert.equal(JSON.parse(call.mock.calls.at(-1).arguments[1].body).model, "gemini-3.8-flash");
+  assert.equal(JSON.parse(call.mock.calls.at(-1).arguments[1].body).model, "gemini-3.5-flash-lite");
 
   delete process.env.GEMINI_API_KEY;
   const reply = "Start with a spreadsheet of due dates.";
@@ -94,7 +94,7 @@ test("Gemini catalog, retry and fallback after 503", async (t) => {
   await assert.rejects(score(product, [post]), /Scoring unavailable.*503/);
 });
 
-test("draft retries Flash-Lite after Flash overload, isolating persistent failures", async (t) => {
+test("draft starts with Flash-Lite and retries twice before Flash, isolating persistent failures", async (t) => {
   process.env.GEMINI_API_KEY = "mock";
   const attempts = [];
   t.mock.method(globalThis, "fetch", async (_, init) => {
@@ -111,9 +111,10 @@ test("draft retries Flash-Lite after Flash overload, isolating persistent failur
     draft(product, post),
   ]);
   assert.equal(outcomes[0].status, "rejected");
+  assert.match(outcomes[0].reason.message, /Drafting unavailable.*(gemini-3\.5-flash-lite HTTP 503.*){3}gemini-3\.8-flash HTTP 503/);
   assert.equal(outcomes[1].value, "Try setting a reminder.");
   assert.deepEqual(attempts, [
-    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
     "gemini-3.5-flash-lite",
     "gemini-3.5-flash-lite",
   ]);

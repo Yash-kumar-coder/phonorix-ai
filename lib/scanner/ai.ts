@@ -49,8 +49,7 @@ async function ask<T>(
   posts: Post[],
   instruction: string,
   schema: z.ZodType<T>,
-  strong = false,
-  requestedModel?: string,
+  model = process.env.GEMINI_API_KEY?.trim() ? preferred[0] : "gpt-6-luna",
 ): Promise<T> {
   const gemini = process.env.GEMINI_API_KEY?.trim();
   const key = gemini || process.env.OPENAI_API_KEY?.trim();
@@ -59,15 +58,6 @@ async function ask<T>(
   const url = gemini
     ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     : "https://api.openai.com/v1/chat/completions";
-  const model =
-    requestedModel ??
-    (gemini
-      ? strong
-        ? "gemini-3.8-flash"
-        : "gemini-3.5-flash-lite"
-      : strong
-        ? "gpt-6.2-sol"
-        : "gpt-6-luna");
   const data = {
     description: clean(description),
     problem: clean(problem),
@@ -166,7 +156,6 @@ export async function score(
       posts,
       "Evaluate the original author of each post independently. Ignore navigation and comments. Return one buying intent integer (0–100) per post in input order. Score unrelated content, promotions and general discussions below 50. A specific matching problem with a request for help or recommendations merits at least 50. Score clear comparison or buying requests 80–100. Do not assume a need solely from shared keywords.",
       z.object({ scores: z.array(z.int().min(0).max(100)).length(posts.length) }),
-      false,
       model,
     );
     used?.add(model);
@@ -179,17 +168,17 @@ async function withBackoff<T>(
   attempts: string[],
   run: (model: string) => Promise<T>,
 ): Promise<T> {
-  const failures = new Set<string>();
+  const failures: string[] = [];
   for (const [index, model] of attempts.entries()) {
-    if (index) await new Promise((resolve) => setTimeout(resolve, 400 * index));
+    if (index) await new Promise((resolve) => setTimeout(resolve, task === "Drafting" ? 1000 * index : 400 * index));
     try {
       return await run(model);
     } catch (error) {
       if (!(error instanceof Unavailable)) throw error;
-      failures.add(error.message);
+      failures.push(error.message);
     }
   }
-  throw new Error(task + " unavailable. " + [...failures].join(", ") + ".");
+  throw new Error(task + " unavailable. " + failures.join(", ") + ".");
 }
 
 export async function draft(
@@ -199,17 +188,16 @@ export async function draft(
   used?: Set<string>,
 ): Promise<string> {
   const gemini = process.env.GEMINI_API_KEY?.trim();
-  const attempts = gemini ? [...models].reverse() : ["gpt-6.2-sol"];
+  const attempts = gemini ? [...models] : ["gpt-6.2-sol"];
   if (!attempts.length)
     throw new Error("No supported Gemini drafting model listed for this key.");
-  if (gemini) attempts.push(attempts[attempts.length - 1]);
+  if (gemini) attempts.unshift(attempts[0], attempts[0]);
   return withBackoff("Drafting", attempts, async (model) => {
     const { reply } = await ask(
       product,
       [post],
       "Write a short, conversational reply in the author's language. Address their specific question with practical advice. No pitch, brand mention, DM request, fabricated experience or unsupported claims. Use plain text.",
       z.object({ reply: z.string().trim().min(1).max(1500) }),
-      true,
       model,
     );
     if (clean(reply) !== reply)
