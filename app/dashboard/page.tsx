@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { verifiedUser } from "../../lib/auth/server";
+import { authClient, verifiedUser } from "../../lib/auth/server";
 import { pageMetadata } from "../../components/public-page";
 import Site from "../../components/site";
 export const metadata = pageMetadata(
@@ -9,6 +9,34 @@ export const metadata = pageMetadata(
   false,
 );
 export default async function Page() {
-  if (!(await verifiedUser())) redirect("/login");
-  return <Site />;
+  const user = await verifiedUser();
+  const client = await authClient();
+  if (!user || !client) redirect("/login");
+  const { data, error } = await client
+    .from("products")
+    .select(
+      "name,description,audience,problem,url,competitors,keywords,platforms",
+    )
+    .eq("user_id", user.id)
+    .maybeSingle();
+  const initial = data
+    ? [
+        data.name,
+        data.description,
+        data.audience,
+        data.problem,
+        data.url,
+        data.competitors,
+        data.keywords,
+      ]
+    : undefined;
+  return (
+    <Site
+      userId={user.id}
+      email={user.email}
+      initial={initial}
+      selected={data?.platforms}
+      loadFailed={!!error}
+    />
+  );
 }

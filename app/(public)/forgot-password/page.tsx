@@ -2,7 +2,7 @@ import AccountForm from "../../../components/account-form";
 import { PublicPage, pageMetadata } from "../../../components/public-page";
 export const metadata = pageMetadata(
   "Forgot password",
-  "Explore Phonorix AI account access and the demo workspace.",
+  "Manage access to your Phonorix AI account.",
   "/forgot-password",
   false,
 );

@@ -14,14 +14,15 @@ export default function Page() {
         <h2>Information you enter</h2>
         <p>
           The public demo uses example conversations. Product details you enter
-          are used to display the demo in your browser. Account forms do not
-          send credentials in this preview.
+          are used to display the demo in your browser. When configured,
+          Supabase handles email and password authentication.
         </p>
-        <h2>When accounts are connected</h2>
+        <h2>Account and product data</h2>
         <p>
-          Your account email will identify your account. Your product
-          description will be used to prepare relevant opportunities and drafts.
-          Phonorix AI does not sell personal data.
+          Your email identifies your account. We store your profile name, saved
+          product details and platform choices in Supabase. The dashboard uses
+          those details to prepare example replies. Phonorix AI does not sell
+          personal data.
         </p>
         <h2>Approval and control</h2>
         <p>

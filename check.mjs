@@ -182,7 +182,8 @@ try {
           "Problem",
         ])
           await p.getByLabel(label, { exact: true }).fill("Sample");
-        await click("Generate marketing profile");
+        await click("Save product");
+        await p.getByText("Saved to your account").waitFor();
         await p.getByRole("heading", { name: "Marketing profile" }).waitFor();
       }
       if (name === "Settings") {

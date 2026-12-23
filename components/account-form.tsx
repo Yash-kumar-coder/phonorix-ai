@@ -1,41 +1,128 @@
 "use client";
+import { browserClient } from "../lib/auth/browser";
+import { supabaseKey, supabaseUrl } from "../lib/auth/config";
 import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
+export default function AccountForm({
+  mode,
+}: {
+  mode: "login" | "reset" | "update";
+}) {
   const [message, setMessage] = useState("");
   const [signup, setSignup] = useState(false);
   const reset = mode === "reset";
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const update = mode === "update";
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setMessage(
-      reset
-        ? "Password reset is unavailable until authentication is connected. No email was sent."
-        : "Authentication is not connected. Your details were not sent.",
-    );
-    event.currentTarget.reset();
+    if (busy) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const email = String(values.get("email") ?? "").trim();
+    const password = String(values.get("password") ?? "");
+    setMessage("");
+    setBusy(true);
+    try {
+      const client = browserClient();
+      if (!client) {
+        setMessage(
+          reset
+            ? "Authentication is unavailable. No email was sent."
+            : "Authentication is unavailable. Your details were not sent.",
+        );
+        return;
+      }
+      const callback = window.location.origin + "/auth/callback";
+      if (reset) {
+        const { error } = await client.auth.resetPasswordForEmail(email, {
+          redirectTo: callback + "?recovery=1",
+        });
+        setMessage(
+          error
+            ? "Could not request a reset. Please retry later."
+            : "If an account exists, check your email and open the reset link in this browser.",
+        );
+        return;
+      }
+      if (update) {
+        const { error } = await client.auth.updateUser({ password });
+        if (error) {
+          setMessage(
+            "Could not update the password. Try a different password or request another reset link.",
+          );
+          return;
+        }
+      } else if (signup) {
+        const { data, error } = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            emailRedirectTo: callback,
+            data: { name: String(values.get("name")).trim() },
+          },
+        });
+        if (error) {
+          setMessage(
+            error.code === "weak_password"
+              ? "Choose a stronger password."
+              : "Could not create your account. Check the details or try again later.",
+          );
+          return;
+        }
+        if (!data.session) {
+          form.reset();
+          setMessage(
+            "Check your email for a confirmation link and open it in this browser. If you already have an account, log in.",
+          );
+          return;
+        }
+      } else {
+        const { error } = await client.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) {
+          setMessage(
+            error.code === "email_not_confirmed"
+              ? "Confirm your email before logging in."
+              : "Could not log in. Check your email and password or try again later.",
+          );
+          return;
+        }
+      }
+      window.location.replace("/dashboard");
+    } catch {
+      setMessage("Could not reach authentication. Please retry.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <>
-      {!reset && <h2>{signup ? "Create account" : "Log in"}</h2>}
+      {mode === "login" && <h2>{signup ? "Create account" : "Log in"}</h2>}
       <p>
-        {signup
-          ? "New to Phonorix AI? Preview the signup form. No account will be created."
-          : reset
-            ? "Enter the email for your account. This preview cannot send a reset link."
-            : "Already have an account? Use your email and password when authentication is connected. This preview does not sign you in."}
+        {!supabaseUrl || !supabaseKey
+          ? "Preview only. Authentication is unavailable."
+          : signup
+            ? "Enter your details to create a Phonorix AI account."
+            : reset
+              ? "Enter your account email to request a reset link."
+              : update
+                ? "Choose a new password for your account."
+                : "Use the email and password for your Phonorix AI account."}
       </p>
       <div className="public-card">
-        {!reset && (
+        {mode === "login" && (
           <>
             <button
               className="google-button"
               type="button"
               onClick={() =>
                 setMessage(
-                  "Google sign-in is unavailable until authentication is connected.",
+                  "Google sign-in is unavailable. Please use email and password.",
                 )
               }
             >
@@ -69,6 +156,7 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
           </>
         )}
         <form
+          method="post"
           key={signup ? "signup" : "login"}
           className="public-form"
           onSubmit={submit}
@@ -81,6 +169,7 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
             <label>
               Name
               <input
+                name="name"
                 autoComplete="name"
                 required
                 maxLength={100}
@@ -88,19 +177,30 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
               />
             </label>
           )}
-          <label>
-            Email
-            <input type="email" autoComplete="email" required maxLength={254} />
-          </label>
+          {!update && (
+            <label>
+              Email
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                required
+                maxLength={254}
+              />
+            </label>
+          )}
           {!reset && (
             <label>
               Password
               <input
+                name="password"
                 type="password"
                 aria-describedby={signup ? "signup-password-hint" : undefined}
-                autoComplete={signup ? "new-password" : "current-password"}
+                autoComplete={
+                  signup || update ? "new-password" : "current-password"
+                }
                 required
-                minLength={signup ? 8 : undefined}
+                minLength={signup || update ? 8 : undefined}
                 maxLength={128}
               />
             </label>
@@ -117,8 +217,16 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
               </span>
             </label>
           )}
-          <button className="primary-cta">
-            {reset ? "Send reset link" : signup ? "Create account" : "Log in"}
+          <button disabled={busy} className="primary-cta">
+            {busy
+              ? "Please wait…"
+              : update
+                ? "Update password"
+                : reset
+                  ? "Send reset link"
+                  : signup
+                    ? "Create account"
+                    : "Log in"}
           </button>
           {message && (
             <p className="notice" role="status">
@@ -126,7 +234,7 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
             </p>
           )}
         </form>
-        {reset ? (
+        {reset || update ? (
           <p>
             <Link href="/login">Back to log in</Link>
           </p>
@@ -141,6 +249,7 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
               {signup ? "Already have an account?" : "New to Phonorix AI?"}{" "}
               <button
                 type="button"
+                disabled={busy}
                 className="auth-mode"
                 onClick={() => {
                   setSignup(!signup);

@@ -33,6 +33,7 @@ export const config = {
     "/terms",
     "/login",
     "/forgot-password",
+    "/update-password",
     "/dashboard",
   ],
 };

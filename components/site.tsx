@@ -1,6 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-html-link-for-pages -- Full navigation resets the standalone Muse pages and their animation loops. */
 import "../app/style.css";
+import { browserClient } from "../lib/auth/browser";
 import Image from "next/image";
 import { useState } from "react";
 import { motion, MotionConfig } from "motion/react";
@@ -337,11 +338,39 @@ function Activity({ items }: { items: Item[] }) {
     </>
   );
 }
-function Workspace() {
+type WorkspaceProps = {
+  userId: string;
+  email?: string;
+  initial?: string[];
+  selected?: string[];
+  loadFailed: boolean;
+};
+function Workspace({
+  userId,
+  email,
+  initial,
+  selected,
+  loadFailed,
+}: WorkspaceProps) {
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+  async function logout() {
+    setLoggingOut(true);
+    try {
+      const client = browserClient();
+      if (!client || (await client.auth.signOut({ scope: "local" })).error)
+        throw new Error();
+      window.location.replace("/login");
+    } catch {
+      setProblem("Could not log out. Please retry.");
+      setLoggingOut(false);
+    }
+  }
   const [tab, select] = useState(0),
     [menu, toggle] = useState(false),
-    [profile, generate] = useState(sample),
-    [items, setItems] = useState<Item[]>(() => scan(sample[0])),
+    [profile, generate] = useState(initial ?? sample),
+    [items, setItems] = useState<Item[]>(() => scan(initial?.[1] ?? sample[0])),
     [filter, filterBy] = useState("All"),
     [status, setStatus] = useState(states[0]),
     [error, warn] = useState(""),
@@ -349,7 +378,7 @@ function Workspace() {
     [paused, pause] = useState(false),
     [showMetrics, show] = useState(true),
     [saved, save] = useState(false);
-  const [enabled, setEnabled] = useState<string[]>([...platforms]);
+  const [enabled, setEnabled] = useState<string[]>(selected ?? [...platforms]);
   async function start(p: string) {
     warn("");
     const results = scan(p);
@@ -504,7 +533,10 @@ function Workspace() {
                 </label>
               </div>
               <div className="summary">
-                <small aria-live="polite">{visible.length} {visible.length === 1 ? "conversation" : "conversations"}</small>
+                <small aria-live="polite">
+                  {visible.length}{" "}
+                  {visible.length === 1 ? "conversation" : "conversations"}
+                </small>
                 <span>
                   <LockKeyhole />
                   Nothing posts without your approval
@@ -562,18 +594,62 @@ function Workspace() {
               <section>
                 <h2>Product details</h2>
                 <p>
-                  Use the example or enter your own details. Optional fields can
-                  be left blank.
+                  Save product details and platform choices to your account.
+                  Replies remain examples.
                 </p>
+                {loadFailed && (
+                  <p role="alert">
+                    Could not load your saved product. Reload before saving.
+                  </p>
+                )}
+                {problem && <p role="alert">{problem}</p>}
                 <form
                   className="product"
                   onChange={() => save(false)}
-                  onSubmit={(e) => {
+                  onSubmit={async (e) => {
                     e.preventDefault();
+                    if (saving || busy || loadFailed) return;
                     const values = Array.from(
                       new FormData(e.currentTarget).values(),
                       (x) => String(x).trim(),
                     );
+                    const [
+                      name,
+                      description,
+                      audience,
+                      problem,
+                      url,
+                      competitors,
+                      keywords,
+                    ] = values;
+                    setSaving(true);
+                    setProblem("");
+                    try {
+                      const client = browserClient();
+                      if (!client) throw new Error();
+                      const { error } = await client.from("products").upsert(
+                        {
+                          user_id: userId,
+                          name,
+                          description,
+                          audience,
+                          problem,
+                          url,
+                          competitors,
+                          keywords,
+                          platforms: enabled,
+                        },
+                        { onConflict: "user_id" },
+                      );
+                      if (error) throw error;
+                    } catch {
+                      setProblem(
+                        "Could not save your product. Check your connection and session, then retry.",
+                      );
+                      return;
+                    } finally {
+                      setSaving(false);
+                    }
                     if (values.some((v, i) => v !== profile[i])) {
                       generate(values);
                       void start(values[1]);
@@ -587,11 +663,12 @@ function Workspace() {
                       {i >= 4 && <span> · optional</span>}
                       <input
                         name={x}
+                        disabled={saving || loadFailed}
                         type={i === 4 ? "url" : "text"}
                         required={i < 4}
                         pattern={i === 4 ? "https?://.+" : ".*\\S.*"}
                         maxLength={i === 0 ? 70 : 200}
-                        defaultValue={profile[i]}
+                        defaultValue={profile === sample ? "" : profile[i]}
                         placeholder={
                           i === 4
                             ? "https://…"
@@ -604,12 +681,14 @@ function Workspace() {
                   ))}
                   <p>
                     Changing details replaces the current demo drafts and review
-                    decisions. Changes stay on this page.
+                    decisions.
                   </p>
-                  <Button disabled={busy}>
-                    {busy
-                      ? "Preparing demo replies…"
-                      : "Generate marketing profile"}
+                  <Button disabled={saving || busy || loadFailed}>
+                    {saving
+                      ? "Saving…"
+                      : busy
+                        ? "Preparing demo replies…"
+                        : "Save product"}
                   </Button>
                 </form>
               </section>
@@ -622,14 +701,16 @@ function Workspace() {
                     <input
                       type="checkbox"
                       role="switch"
+                      disabled={saving || loadFailed}
                       checked={enabled.includes(platform)}
-                      onChange={(event) =>
+                      onChange={(event) => {
+                        save(false);
                         setEnabled(
                           event.target.checked
                             ? [...enabled, platform]
                             : enabled.filter((value) => value !== platform),
-                        )
-                      }
+                        );
+                      }}
                     />
                   </label>
                 ))}
@@ -642,7 +723,11 @@ function Workspace() {
               </section>
               <section role="status">
                 <small>
-                  {saved ? "Generated · Demo data" : "Current profile"}
+                  {saved
+                    ? "Saved to your account"
+                    : profile === sample
+                      ? "Example profile"
+                      : "Current profile"}
                 </small>
                 <h2>Marketing profile</h2>
                 <h3>{profile[0]}</h3>
@@ -670,11 +755,19 @@ function Workspace() {
             <>
               <section>
                 <h2>Profile</h2>
-                <p>Demo workspace · No account profile is connected.</p>
+                <Button
+                  variant="outline"
+                  disabled={loggingOut}
+                  onClick={logout}
+                >
+                  Log out
+                </Button>
+                {problem && <p role="alert">{problem}</p>}
+                <p>{email}</p>
                 <label className="setting">
                   Email notifications <input type="checkbox" disabled />
                 </label>
-                <p>Notifications require a connected account.</p>
+                <p>Notifications are coming soon.</p>
               </section>
               <section>
                 <h2>Danger zone</h2>
@@ -746,8 +839,7 @@ function Workspace() {
                   />
                 </label>
                 <p>
-                  Preferences and decisions reset when you reload. No product
-                  details are saved externally.
+                  Demo preferences and review decisions reset when you reload.
                 </p>
               </section>
             </>
@@ -757,10 +849,10 @@ function Workspace() {
     </div>
   );
 }
-export default function Site() {
+export default function Site(props: WorkspaceProps) {
   return (
     <MotionConfig reducedMotion="user">
-      <Workspace />
+      <Workspace {...props} />
     </MotionConfig>
   );
 }
