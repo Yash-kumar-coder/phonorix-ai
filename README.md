@@ -7,7 +7,7 @@ Use Node 22 or 24. Run `npm ci` and `npm run dev`. Open http://localhost:3000. N
 | `/`, `/demo` | Product overview and interactive demo with an owner-supplied video |
 | `/privacy`, `/terms` | Privacy and terms |
 | `/login`, `/forgot-password` | Combined account preview and password reset (`/signup` redirects to `/login`) |
-| `/dashboard` | Approval Replies, Activity, Product and Settings |
+| `/dashboard` | Session-protected Approval Replies, Activity, Product and Settings |
 | `/auth` | Legacy redirect to login |
 | `/sitemap.xml`, `/robots.txt` | Public discovery and crawl guidance |
 | Unknown URL | Branded HTTP 404 |
@@ -18,9 +18,9 @@ All posts, authors, scores, rules and times are examples. Activity calculates re
 
 ## Supabase integration pending
 
-Account forms validate locally. They do not send credentials or create accounts. The account submit and Google button in `components/account-form.tsx` are the frontend integration points. Connect them in the backend phase to Supabase sign-in, sign-up, password recovery and OAuth. Enforce terms on signup server-side. Add verified sessions and route protection before putting real data in the dashboard.
+Account forms validate locally. They do not send credentials or create accounts. The account submit and Google button in `components/account-form.tsx` are the frontend integration points. Connect them in the backend phase to Supabase sign-in, sign-up, password recovery and OAuth. Enforce terms on signup server-side. The header and dashboard already verify the Supabase session server-side. With no Supabase configuration, dashboard requests redirect to login.
 
-The existing OAuth callback is reserved for the integration. In that phase configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` using the public project URL and key, configure the Google provider and allow the exact deployment origin plus `/auth/callback`. Keep service credentials server-only. No environment variables are needed for the current frontend.
+The OAuth callback exchanges a PKCE code for Supabase session cookies. The public forms remain previews until sign-in is connected. In that phase configure `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` using the public project URL and key, configure the Google provider and allow the exact deployment origin plus `/auth/callback`. Keep service credentials server-only. No environment variables are needed for the current frontend.
 
 schema.sql is a design for a fresh Supabase database with pgvector, row-level security and Realtime publication. It is not run by the app. It grants owner reads through RLS, with no client writes. Populate public.users from a trusted service before creating products.
 

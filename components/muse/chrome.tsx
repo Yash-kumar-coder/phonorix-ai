@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { verifiedUser } from "../../lib/auth/server";
 /* eslint-disable @next/next/no-html-link-for-pages -- Muse scripts need a fresh document on navigation. */
 import "./header.css";
 
@@ -20,7 +21,8 @@ function Logo() {
   );
 }
 
-export function Header({ current }: { current?: string }) {
+export async function Header({ current }: { current?: string }) {
+  const user = await verifiedUser();
   const navigation = links.map(([label, href]) => (
     <a
       key={href}
@@ -41,8 +43,8 @@ export function Header({ current }: { current?: string }) {
           <summary>Menu</summary>
           <nav aria-label="Mobile navigation">{navigation}</nav>
         </details>
-        <a className="primary-cta" href="/login">
-          Get started
+        <a className="primary-cta" href={user ? "/dashboard" : "/login"}>
+          {user ? "Dashboard" : "Get started"}
         </a>
       </div>
     </header>

@@ -25,13 +25,14 @@ try {
   p.on("console", message => {
     if (message.type() === "error" && !message.text().includes("404")) consoleErrors.push(message.text());
   });
-  for (const route of ["/", "/demo/", "/pricing", "/privacy", "/terms", "/login", "/forgot-password", "/dashboard/", "/onboarding", "/missing-page"]) {
+  for (const route of ["/", "/demo/", "/pricing", "/privacy", "/terms", "/login", "/forgot-password", "/onboarding", "/missing-page"]) {
     const response = await p.goto(route);
     assert.equal(response.status(), ["/missing-page", "/onboarding", "/pricing"].includes(route) ? 404 : 200);
     if (route !== "/dashboard/") {
       assert.equal(await p.locator("footer.site-footer").count(), 1);
       assert.equal(await p.locator("header a[href='/login']").allTextContents().then(labels => labels.every(label => label.trim() === "Get started")), true);
     }
+    assert.equal(await p.locator('a[href="/dashboard"], a[href="/dashboard/"]').count(), 0);
     for (const cta of await p.getByRole("link", { name: "Get started", exact: true }).all()) {
       assert.equal(await cta.getAttribute("href"), "/login");
     }
@@ -115,80 +116,89 @@ try {
   assert.equal(await p.locator(".is-approved .stamp").count(), 1);
   assert.equal(await p.locator("article").count(), 2);
   await fits();
-  await p.goto("/auth/");
-  await fits();
-  await p.getByText("Open demo dashboard").click();
-  await p.locator("article").first().waitFor();
-  await fits();
-  assert.deepEqual(
-    await p.locator("article .source strong").allTextContents(),
-    supported,
-  );
-  assert.equal(await p.locator(".filters button").count(), 3);
-  await click("Reddit");
-  await p.locator(".summary small").getByText("1 conversation", { exact: true }).waitFor();
-  await click("Edit");
-  await p.getByLabel("Edit draft").fill("Edited demo reply");
-  await click("Save draft");
-  await click("Approve");
-  await p.getByLabel("Status", { exact: true }).selectOption("Approved");
-  assert.equal(await p.locator("article").count(), 1);
-  await click("Undo");
-  await click("Clear filters");
-  await click("Reject");
-  await click("Undo");
-  await p.getByText("Edited demo reply").waitFor();
-  await click("Approve");
-  await p.getByLabel("Status", { exact: true }).selectOption("Posted");
-  await p.getByText("Nothing published").waitFor();
-  for (const name of [
-    "Activity",
-    "Product",
-    "Settings",
-    "Approval Replies",
-  ]) {
-    await click("Toggle navigation");
+  await p.goto("/dashboard");
+  await p.waitForURL("**/login");
+  assert.equal(await p.getByRole("heading", { name: "Approval Replies" }).count(), 0);
+  if (process.env.TEST_SESSION_COOKIE) {
+    const cookie = JSON.parse(process.env.TEST_SESSION_COOKIE);
+    await p.context().addCookies([cookie]);
+    await p.goto("/");
+    assert.equal(await p.getByRole("link", { name: "Dashboard", exact: true }).getAttribute("href"), "/dashboard");
+    assert.equal(await p.locator("header").getByRole("link", { name: "Get started", exact: true }).count(), 0);
+    await p.getByRole("link", { name: "Dashboard", exact: true }).click();
+    await p.locator("article").first().waitFor();
     await fits();
-    await click(name);
-    if (name === "Activity") {
-      assert.deepEqual(
-        await p
-          .locator(".totals button")
-          .first()
-          .locator("b")
-          .allTextContents(),
-        ["1", "1", "0", "0"],
-      );
-      assert.equal(await p.locator(".metrics dd").count(), 10);
-      assert(
-        (await p.locator(".metrics dd").allTextContents()).every(
-          (x) => x === "—",
-        ),
-      );
-    }
-    if (name === "Product") {
-      for (const label of [
-        "Name",
-        "One-line description",
-        "Who it is for",
-        "Problem",
-      ])
-        await p.getByLabel(label, { exact: true }).fill("Sample");
-      await click("Generate marketing profile");
-      await p.getByRole("heading", { name: "Marketing profile" }).waitFor();
-    }
-    if (name === "Settings") {
-      await p.getByText(/Locked ON/).waitFor();
-      await p.getByRole("switch").first().click();
-      await p.getByRole("switch").last().click();
-    }
-    for (const width of [1440, 1024, 861, 768, 390, 360, 320]) {
-      await p.setViewportSize({ width, height: 840 });
+    assert.deepEqual(
+      await p.locator("article .source strong").allTextContents(),
+      supported,
+    );
+    assert.equal(await p.locator(".filters button").count(), 3);
+    await click("Reddit");
+    await p.locator(".summary small").getByText("1 conversation", { exact: true }).waitFor();
+    await click("Edit");
+    await p.getByLabel("Edit draft").fill("Edited demo reply");
+    await click("Save draft");
+    await click("Approve");
+    await p.getByLabel("Status", { exact: true }).selectOption("Approved");
+    assert.equal(await p.locator("article").count(), 1);
+    await click("Undo");
+    await click("Clear filters");
+    await click("Reject");
+    await click("Undo");
+    await p.getByText("Edited demo reply").waitFor();
+    await click("Approve");
+    await p.getByLabel("Status", { exact: true }).selectOption("Posted");
+    await p.getByText("Nothing published").waitFor();
+    for (const name of [
+      "Activity",
+      "Product",
+      "Settings",
+      "Approval Replies",
+    ]) {
+      await click("Toggle navigation");
       await fits();
+      await click(name);
+      if (name === "Activity") {
+        assert.deepEqual(
+          await p
+            .locator(".totals button")
+            .first()
+            .locator("b")
+            .allTextContents(),
+          ["1", "1", "0", "0"],
+        );
+        assert.equal(await p.locator(".metrics dd").count(), 10);
+        assert(
+          (await p.locator(".metrics dd").allTextContents()).every(
+            (x) => x === "—",
+          ),
+        );
+      }
+      if (name === "Product") {
+        for (const label of [
+          "Name",
+          "One-line description",
+          "Who it is for",
+          "Problem",
+        ])
+          await p.getByLabel(label, { exact: true }).fill("Sample");
+        await click("Generate marketing profile");
+        await p.getByRole("heading", { name: "Marketing profile" }).waitFor();
+      }
+      if (name === "Settings") {
+        await p.getByText(/Locked ON/).waitFor();
+        await p.getByRole("switch").first().click();
+        await p.getByRole("switch").last().click();
+      }
+      for (const width of [1440, 1024, 861, 768, 390, 360, 320]) {
+        await p.setViewportSize({ width, height: 840 });
+        await fits();
+      }
     }
+    await p.getByText("Paused").waitFor();
+    assert.equal(await p.locator(".metrics").count(), 0);
+    await p.context().clearCookies();
   }
-  await p.getByText("Paused").waitFor();
-  assert.equal(await p.locator(".metrics").count(), 0);
   await p.setViewportSize({ width: 390, height: 840 });
   await p.goto("/");
   await p.getByText("Menu", { exact: true }).click();
@@ -221,10 +231,9 @@ try {
   await p.getByLabel("Email", { exact: true }).fill("demo@example.com");
   await p.getByLabel("Password", { exact: true }).fill("example-only");
   await p.getByRole("checkbox").check();
-  await click("Continue to demo dashboard");
-  await p.getByRole("heading", { name: "Approval Replies" }).waitFor();
-  await p.locator("article .source strong").nth(1).waitFor();
-  assert.deepEqual(await p.locator("article .source strong").allTextContents(), supported);
+  await p.locator("form").getByRole("button", { name: "Create account", exact: true }).click();
+  await p.getByRole("status").getByText(/Your details were not sent/).waitFor();
+  assert.equal(new URL(p.url()).pathname, "/login");
   assert.deepEqual(consoleErrors, []);
   console.log("Passed");
 } finally {

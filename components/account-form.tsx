@@ -9,14 +9,10 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
   const reset = mode === "reset";
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (signup) {
-      window.location.assign("/dashboard");
-      return;
-    }
     setMessage(
       reset
         ? "Password reset is unavailable until authentication is connected. No email was sent."
-        : "Authentication is not connected. Your details were not sent. You can try the demo below.",
+        : "Authentication is not connected. Your details were not sent.",
     );
     event.currentTarget.reset();
   }
@@ -26,7 +22,7 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
       {!reset && <h2>{signup ? "Create account" : "Log in"}</h2>}
       <p>
         {signup
-          ? "New to Phonorix AI? Preview the signup form and continue to the demo dashboard. No account will be created."
+          ? "New to Phonorix AI? Preview the signup form. No account will be created."
           : reset
             ? "Enter the email for your account. This preview cannot send a reset link."
             : "Already have an account? Use your email and password when authentication is connected. This preview does not sign you in."}
@@ -122,11 +118,7 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
             </label>
           )}
           <button className="primary-cta">
-            {reset
-              ? "Send reset link"
-              : signup
-                ? "Continue to demo dashboard"
-                : "Log in"}
+            {reset ? "Send reset link" : signup ? "Create account" : "Log in"}
           </button>
           {message && (
             <p className="notice" role="status">
@@ -161,7 +153,7 @@ export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
           </>
         )}
       </div>
-      <Link href="/dashboard">Open demo dashboard</Link>
+      <Link href="/demo">Try the public demo</Link>
     </>
   );
 }
