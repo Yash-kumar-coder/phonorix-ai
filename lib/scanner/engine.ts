@@ -5,6 +5,7 @@ import {
   candidates,
   exaKey,
   redditOAuth,
+  redditListing,
   searchExa,
   searchReddit,
   RateLimit,
@@ -20,7 +21,7 @@ async function reddit(db: SupabaseClient, query: string) {
     if (!(await slot(seconds)).data) throw new Error("Reddit is rate limited. Retry later.");
   }
   try {
-    return await searchReddit(query);
+    return await (redditOAuth() ? searchReddit(query) : redditListing(query));
   } catch (error) {
     if (error instanceof RateLimit) await slot(error.retrySeconds, true);
     throw error;
@@ -30,7 +31,22 @@ async function reddit(db: SupabaseClient, query: string) {
 export async function scan(db: SupabaseClient, product: Product) {
   const { user_id, platforms } = product;
   const phrases = await queries(product);
+  const rotation = Math.floor(Date.now() / 600000) + Math.floor(Date.now() / 86400000);
+  const variants = [
+    "What worked for you?",
+    "Any recommendations?",
+    "Can anyone help?",
+    "What should I try?",
+    "Any alternatives?",
+  ];
+  const keywords = clean(product.keywords)
+    .split(",")
+    .map((term) => term.trim())
+    .filter(Boolean);
+  const topics = keywords.length ? keywords : phrases;
+  const topic = topics[rotation % topics.length];
   const searches = [];
+  let publicReddit = false;
   let redditRaw = 0;
   const countReddit = (n: number) => {
     redditRaw += n;
@@ -38,15 +54,16 @@ export async function scan(db: SupabaseClient, product: Product) {
   const founders = /founder|startup|saas|entrepreneur|indie hacker|first customers/i.test(
     [product.description, product.audience, product.problem, product.keywords].join(" "),
   );
-  for (const [i, phrase] of phrases.entries()) {
+  for (const [i, question] of phrases.entries()) {
+    const phrase = question + " " + variants[(rotation + i) % variants.length];
     if (platforms.includes("Reddit")) {
       if (exaKey() && !redditOAuth())
         searches.push(
           searchExa(
             "Reddit",
-            i === 1 ? clean(product.keywords).split(",")[0].trim() || phrase : phrase,
+            i === 1 ? topic : phrase,
             founders && i === 2,
-            false,
+            0,
             false,
             countReddit,
           ),
@@ -54,7 +71,9 @@ export async function scan(db: SupabaseClient, product: Product) {
       else if (i === 0) searches.push(reddit(db, phrases.map((q) => `(${q})`).join(" OR ")));
     }
     if (platforms.includes("LinkedIn"))
-      searches.push(searchExa("LinkedIn", phrase, false, i !== 2));
+      searches.push(
+        searchExa("LinkedIn", phrase, false, i === 2 ? 0 : [7, 30, 90][(rotation + i) % 3]),
+      );
   }
 
   const notes = new Set<string>();
@@ -80,24 +99,59 @@ export async function scan(db: SupabaseClient, product: Product) {
   ) {
     try {
       results.push(
-        ...(await searchExa("Reddit", phrases[0], false, false, true, countReddit)),
+        ...(await searchExa(
+          "Reddit",
+          phrases[rotation % phrases.length],
+          false,
+          0,
+          true,
+          countReddit,
+        )),
       );
     } catch {
       notes.add("Reddit metadata search unavailable.");
     }
-    if (!results.some((post) => post.platform === "Reddit"))
+    if (!results.some((post) => post.platform === "Reddit")) {
       notes.add(
         redditRaw
           ? `Exa returned ${redditRaw} raw results for Reddit queries but no usable public threads.`
           : "Exa returned no Reddit results.",
       );
+      publicReddit = true;
+      try {
+        results.push(...(await reddit(db, topic.slice(0, 250))));
+      } catch (error) {
+        notes.add(
+          error instanceof Error && error.name === "Error"
+            ? error.message
+            : "Reddit public search unavailable.",
+        );
+      }
+    }
   }
-  const found = candidates(results);
+
+  // Keep PostgREST URLs short even when several searches return full pages.
+  const urls = [...new Set(results.map((post) => post.source_url))];
+  const seen = new Set<string>();
+  for (let i = 0; i < urls.length; i += 30) {
+    const { data } = await db
+      .from("opportunities")
+      .select("source_url")
+      .eq("user_id", user_id)
+      .in("source_url", urls.slice(i, i + 30))
+      .throwOnError();
+    for (const row of data) seen.add(row.source_url);
+  }
+  const found = candidates(results, seen);
   const posts = new Set(found.map((post) => post.source_url));
-  const report = [`Found ${posts.size} unique posts.`];
+  const report = [`Selected ${posts.size} new posts. Already seen: ${seen.size}.`];
   for (const name of platforms) {
     const label =
-      exaKey() && (name === "LinkedIn" || !redditOAuth()) ? name + " via Exa" : name;
+      name === "Reddit" && publicReddit
+        ? "Reddit public search"
+        : exaKey() && (name === "LinkedIn" || !redditOAuth())
+          ? name + " via Exa"
+          : name;
     report.push(`${label}: ${found.filter((post) => post.platform === name).length}.`);
   }
   type Row = Post & { id: string; intent_score: number | null };
@@ -138,7 +192,7 @@ export async function scan(db: SupabaseClient, product: Product) {
     ).data;
   }
 
-  // Reserve two batches for interrupted work even when this scan fills all 30 slots.
+  // Retry interrupted work separately so it cannot displace fresh discoveries.
   const byUrl = new Map(current.map((row) => [row.source_url, row]));
   const pending = found
     .map((post) => byUrl.get(post.source_url))
@@ -160,11 +214,8 @@ export async function scan(db: SupabaseClient, product: Product) {
         .throwOnError();
       const retry = unfinished
         .filter((row) => !posts.has(row.source_url))
-        .slice(0, Math.max(12, 30 - pending.length));
+        .slice(0, Math.max(6, 30 - pending.length));
       if (retry.length) report.push(`Retried from earlier scans: ${retry.length}.`);
-      const deferred = Math.max(0, pending.length + retry.length - 30);
-      if (deferred) report.push(`Queued for later: ${deferred}.`);
-      pending.splice(30 - retry.length);
       pending.unshift(...retry);
     }
     const models = pending.length ? await scoringModels() : [];

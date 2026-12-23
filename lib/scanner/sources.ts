@@ -1,6 +1,6 @@
 import type { Post } from "./index";
 
-const limit = 15;
+const limit = 30;
 const maxCharacters = 1800;
 
 // PostgreSQL rejects NUL and lone UTF-16 surrogates. Unicode mode preserves intact pairs.
@@ -84,7 +84,7 @@ export async function searchReddit(query: string): Promise<Post[]> {
   }
 }
 
-async function redditListing(query: string): Promise<Post[]> {
+export async function redditListing(query: string): Promise<Post[]> {
   const id = process.env.REDDIT_CLIENT_ID?.trim();
   const secret = process.env.REDDIT_CLIENT_SECRET?.trim();
   let endpoint = "https://www.reddit.com/search.json";
@@ -172,7 +172,7 @@ export async function searchExa(
   platform: Post["platform"],
   query: string,
   communities = false,
-  recent = false,
+  recentDays = 0,
   metadataOnly = false,
   onResults?: (count: number) => void,
 ): Promise<Post[]> {
@@ -184,8 +184,8 @@ export async function searchExa(
     headers: { "x-api-key": key, "Content-Type": "application/json" },
     body: JSON.stringify({
       query: metadataOnly ? `Reddit discussion: ${query}` : query,
-      ...(recent && {
-        startPublishedDate: new Date(Date.now() - 90 * 86400000).toISOString(),
+      ...(recentDays && {
+        startPublishedDate: new Date(Date.now() - recentDays * 86400000).toISOString(),
       }),
       includeDomains: metadataOnly
         ? undefined
@@ -199,7 +199,7 @@ export async function searchExa(
               ]
             : ["reddit.com", "www.reddit.com", "old.reddit.com", "np.reddit.com", "redd.it"]
           : ["linkedin.com/posts/", "linkedin.com/feed/update/"],
-      numResults: 10,
+      numResults: limit,
       contents: metadataOnly ? undefined : { text: { maxCharacters } },
     }),
   });
@@ -207,10 +207,20 @@ export async function searchExa(
     throw new Error(`Invalid Exa response for ${platform}.`);
   const posts: Post[] = [];
   onResults?.(result.results.length);
-  for (const row of result.results.slice(0, 10)) {
+  const rejected: string[] = [];
+  let threads = 0;
+  for (const row of result.results.slice(0, limit)) {
     if (typeof row?.url !== "string") continue;
     const source_url = exaPostUrl(platform, row.url);
-    if (!source_url) continue;
+    if (!source_url) {
+      if (reddit && rejected.length < 3) {
+        const url = URL.parse(row.url);
+        // Never log credentials, search terms, query strings or post text.
+        rejected.push(url ? url.hostname + url.pathname.slice(0, 100) : "invalid URL");
+      }
+      continue;
+    }
+    if (reddit) threads++;
     const title = typeof row.title === "string" ? row.title.trim() : "";
     const text =
       (typeof row.text === "string" && row.text.trim()) ||
@@ -229,6 +239,8 @@ export async function searchExa(
         ...(Date.parse(row.publishedDate) && { published: Date.parse(row.publishedDate) }),
       });
   }
+  if (reddit && !posts.length && result.results.length)
+    console.info("Exa Reddit rejected paths", rejected, "missing content", threads);
   return posts;
 }
 
@@ -257,7 +269,7 @@ export async function postReddit(sourceUrl: string, body: string): Promise<strin
   return name;
 }
 
-export function candidates(posts: Post[]) {
+export function candidates(posts: Post[], seen = new Set<string>()) {
   const asks = (p: Post) =>
     Number(/\?|looking for|struggling|any recommendations|need help/i.test(p.body));
   const sorted = posts.sort(
@@ -265,6 +277,7 @@ export function candidates(posts: Post[]) {
   );
   const unique = new Map<string, Post>();
   for (const post of sorted) {
+    if (seen.has(post.source_url)) continue;
     const key = post.source_url.match(redditPost)?.[1]?.toLowerCase() ?? post.source_url;
     if (!unique.has(key)) unique.set(key, post);
   }

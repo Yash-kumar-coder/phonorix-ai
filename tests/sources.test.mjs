@@ -185,7 +185,7 @@ test("Exa targets founder threads and prioritizes recent requests across searche
     }),
   );
   const question = "How do I find my first customers?";
-  const rows = await searchExa("Reddit", question, true, true);
+  const rows = await searchExa("Reddit", question, true, 30);
   const params = JSON.parse(mock.mock.calls[0].arguments[1].body);
   assert.equal(params.query, question);
   assert.equal(params.includeDomains.length, 4);
@@ -241,7 +241,7 @@ test("Reddit metadata fallback filters unrelated sites and preserves threads aga
       ],
     }),
   );
-  const threads = await searchExa("Reddit", "find customers", false, false, true);
+  const threads = await searchExa("Reddit", "find customers", false, 0, true);
   const params = JSON.parse(call.mock.calls[0].arguments[1].body);
   assert.equal(params.includeDomains, undefined);
   assert.equal(params.contents, undefined);
@@ -283,4 +283,30 @@ test("Reddit thread aliases normalize to HTTPS and deduplicate by post ID", asyn
       "https://www.reddit.com/comments/ccc/",
     ],
   );
+});
+
+test("overlapping Exa pages fill a second scan with 30 unseen posts before exhaustion", async (t) => {
+  process.env.EXA_API_KEY = "mock";
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    const { query, numResults } = JSON.parse(init.body);
+    assert.equal(numResults, 30);
+    return Response.json({
+      results: Array.from({ length: numResults }, (_, i) => ({
+        url: "https://linkedin.com/posts/tool-activity-" + (Number(query) + i) + "-slug",
+        title: "Which tool?",
+      })),
+    });
+  });
+  const pool = (
+    await Promise.all(["100", "115", "130"].map((q) => searchExa("LinkedIn", q)))
+  ).flat();
+  const seen = new Set();
+  for (const count of [30, 30, 0]) {
+    const fresh = candidates(pool, seen);
+    assert.equal(fresh.length, count);
+    for (const post of fresh) {
+      assert.ok(!seen.has(post.source_url));
+      seen.add(post.source_url);
+    }
+  }
 });
