@@ -10,12 +10,47 @@ function clean(text: string) {
     .trim();
 }
 
+const preferred = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+
+export async function scoringModels() {
+  const key = process.env.GEMINI_API_KEY?.trim();
+  if (!key) return ["gpt-6-luna"];
+  try {
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000",
+      {
+        headers: { "x-goog-api-key": key },
+        signal: AbortSignal.timeout(4000),
+        cache: "no-store",
+        redirect: "error",
+      },
+    );
+    if (response.ok) {
+      const { models } = await response.json();
+      if (Array.isArray(models))
+        return preferred.filter((id) =>
+          models.some(
+            (m) =>
+              m.name === "models/" + id &&
+              m.supportedGenerationMethods?.includes("generateContent"),
+          ),
+        );
+    }
+  } catch {
+    // A catalog outage should not prevent inference.
+  }
+  return preferred;
+}
+
+class Unavailable extends Error {}
+
 async function ask<T>(
   { description, problem, audience, keywords }: Product,
   posts: Post[],
   instruction: string,
   schema: z.ZodType<T>,
   strong = false,
+  scoringModel?: string,
 ): Promise<T> {
   const gemini = process.env.GEMINI_API_KEY?.trim();
   const key = gemini || process.env.OPENAI_API_KEY?.trim();
@@ -24,13 +59,15 @@ async function ask<T>(
   const url = gemini
     ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     : "https://api.openai.com/v1/chat/completions";
-  const model = gemini
-    ? strong
-      ? "gemini-3.8-flash"
-      : "gemini-3.5-flash-lite"
-    : strong
-      ? "gpt-6.2-sol"
-      : "gpt-6-luna";
+  const model =
+    scoringModel ??
+    (gemini
+      ? strong
+        ? "gemini-3.8-flash"
+        : "gemini-3.5-flash-lite"
+      : strong
+        ? "gpt-6.2-sol"
+        : "gpt-6-luna");
   const data = {
     description: clean(description),
     problem: clean(problem),
@@ -65,8 +102,10 @@ async function ask<T>(
       },
     }),
   }).catch(() => {
-    throw new Error(`${model} did not respond. Retry later.`);
+    throw new Unavailable(`${model} did not respond. Retry later.`);
   });
+  if ([404, 500, 502, 503, 504].includes(response.status))
+    throw new Unavailable(`${model} HTTP ${response.status}`);
   if (!response.ok)
     throw new Error(
       `${model} failed (HTTP ${response.status}). Check the API key, model access and quota.`,
@@ -112,15 +151,36 @@ export async function queries(product: Product): Promise<string[]> {
   ];
 }
 
-export async function score(product: Product, posts: Post[]): Promise<number[]> {
+export async function score(
+  product: Product,
+  posts: Post[],
+  models = process.env.GEMINI_API_KEY?.trim() ? preferred : ["gpt-6-luna"],
+  used?: Set<string>,
+): Promise<number[]> {
   if (!posts.length) return [];
-  const { scores } = await ask(
-    product,
-    posts,
-    "Evaluate the original author of each post independently. Ignore navigation and comments. Return one buying intent integer (0–100) per post in input order. Score unrelated content, promotions and general discussions below 50. A specific matching problem with a request for help or recommendations merits at least 50. Score clear comparison or buying requests 80–100. Do not assume a need solely from shared keywords.",
-    z.object({ scores: z.array(z.int().min(0).max(100)).length(posts.length) }),
-  );
-  return scores;
+  if (!models.length)
+    throw new Error("No supported Gemini scoring model listed for this key.");
+  const attempts = [models[0], ...models];
+  const failures = new Set<string>();
+  for (const [index, model] of attempts.entries()) {
+    if (index) await new Promise((resolve) => setTimeout(resolve, 400 * index));
+    try {
+      const { scores } = await ask(
+        product,
+        posts,
+        "Evaluate the original author of each post independently. Ignore navigation and comments. Return one buying intent integer (0–100) per post in input order. Score unrelated content, promotions and general discussions below 50. A specific matching problem with a request for help or recommendations merits at least 50. Score clear comparison or buying requests 80–100. Do not assume a need solely from shared keywords.",
+        z.object({ scores: z.array(z.int().min(0).max(100)).length(posts.length) }),
+        false,
+        model,
+      );
+      used?.add(model);
+      return scores;
+    } catch (error) {
+      if (!(error instanceof Unavailable)) throw error;
+      failures.add(error.message);
+    }
+  }
+  throw new Error("Scoring unavailable. " + [...failures].join(", ") + ".");
 }
 
 export async function draft(product: Product, post: Post): Promise<string> {

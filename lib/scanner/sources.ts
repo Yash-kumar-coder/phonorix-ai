@@ -5,7 +5,10 @@ const maxCharacters = 1800;
 
 // PostgreSQL rejects NUL and lone UTF-16 surrogates. Unicode mode preserves intact pairs.
 function excerpt(body: string) {
-  return body.slice(0, maxCharacters).replace(/[\uD800-\uDFFF]/gu, "").replaceAll("\0", "");
+  return body
+    .slice(0, maxCharacters)
+    .replace(/[\uD800-\uDFFF]/gu, "")
+    .replaceAll("\0", "");
 }
 
 export class Rejected extends Error {}
@@ -165,6 +168,8 @@ export async function searchExa(
   query: string,
   communities = false,
   recent = false,
+  metadataOnly = false,
+  onResults?: (count: number) => void,
 ): Promise<Post[]> {
   const key = exaKey();
   if (!key) throw new Error(`${platform} search requires EXA_API_KEY.`);
@@ -173,27 +178,30 @@ export async function searchExa(
     method: "POST",
     headers: { "x-api-key": key, "Content-Type": "application/json" },
     body: JSON.stringify({
-      query,
+      query: metadataOnly ? `Reddit discussion: ${query}` : query,
       ...(recent && {
         startPublishedDate: new Date(Date.now() - 90 * 86400000).toISOString(),
       }),
-      includeDomains: reddit
-        ? communities
-          ? [
-              "reddit.com/r/SaaS/",
-              "reddit.com/r/startups/",
-              "reddit.com/r/Entrepreneur/",
-              "reddit.com/r/indiehackers/",
-            ]
-          : ["reddit.com"]
-        : ["linkedin.com/posts/", "linkedin.com/feed/update/"],
+      includeDomains: metadataOnly
+        ? undefined
+        : reddit
+          ? communities
+            ? [
+                "reddit.com/r/SaaS/",
+                "reddit.com/r/startups/",
+                "reddit.com/r/Entrepreneur/",
+                "reddit.com/r/indiehackers/",
+              ]
+            : ["reddit.com", "www.reddit.com"]
+          : ["linkedin.com/posts/", "linkedin.com/feed/update/"],
       numResults: 10,
-      contents: { text: { maxCharacters } },
+      contents: metadataOnly ? undefined : { text: { maxCharacters } },
     }),
   });
   if (!Array.isArray(result?.results))
     throw new Error(`Invalid Exa response for ${platform}.`);
   const posts: Post[] = [];
+  onResults?.(result.results.length);
   for (const row of result.results.slice(0, 10)) {
     if (typeof row?.url !== "string") continue;
     const source_url = exaPostUrl(platform, row.url);
@@ -246,5 +254,13 @@ export function candidates(posts: Post[]) {
   const unique = new Map<string, Post>();
   for (const post of sorted)
     if (!unique.has(post.source_url)) unique.set(post.source_url, post);
-  return [...unique.values()].slice(0, 30);
+  const rows = [...unique.values()];
+  // Keep up to ten results from either source when the other dominates recency.
+  const reserved = new Set(
+    ["Reddit", "LinkedIn"].flatMap((platform) =>
+      rows.filter((p) => p.platform === platform).slice(0, 10),
+    ),
+  );
+  let extra = 30 - reserved.size;
+  return rows.filter((row) => reserved.has(row) || extra-- > 0);
 }

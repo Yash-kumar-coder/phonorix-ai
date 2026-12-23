@@ -124,7 +124,7 @@ test("Exa Reddit search requires a key and only returns canonical thread URLs", 
   ]);
   const [endpoint, init] = call.mock.calls[0].arguments;
   assert.equal(endpoint, "https://api.exa.ai/search");
-  assert.deepEqual(JSON.parse(init.body).includeDomains, ["reddit.com"]);
+  assert.deepEqual(JSON.parse(init.body).includeDomains, ["reddit.com", "www.reddit.com"]);
 });
 
 test("Reddit uses Exa directly without credentials and after OAuth 403, never after a 429", async (t) => {
@@ -223,4 +223,33 @@ test("Reddit and Exa excerpts stay valid for PostgreSQL at a split Unicode lette
     }),
   );
   assert.equal((await searchReddit("help"))[0].body, post.body);
+});
+
+test("Reddit metadata fallback filters unrelated sites and preserves threads against LinkedIn saturation", async (t) => {
+  process.env.EXA_API_KEY = "mock";
+  const call = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      results: [
+        { title: "Help?", url: "https://reddit.com/r/tools/comments/abc/example" },
+        { title: "Unrelated", url: "https://example.com" },
+      ],
+    }),
+  );
+  const threads = await searchExa("Reddit", "find customers", false, false, true);
+  const params = JSON.parse(call.mock.calls[0].arguments[1].body);
+  assert.equal(params.includeDomains, undefined);
+  assert.equal(params.contents, undefined);
+  assert.match(params.query, /Reddit discussion/);
+  assert.equal(threads.length, 1);
+  const pool = candidates([
+    ...Array.from({ length: 30 }, (_, i) => ({
+      platform: "LinkedIn",
+      source_url: String(i),
+      published: i,
+      body: "Any recommendations?",
+    })),
+    ...threads,
+  ]);
+  assert.equal(pool.length, 30);
+  assert.ok(pool.includes(threads[0]));
 });

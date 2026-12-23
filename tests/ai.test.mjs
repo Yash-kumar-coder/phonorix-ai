@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { queries, score, draft } from "../lib/scanner/ai.ts";
+import { queries, score, draft, scoringModels } from "../lib/scanner/ai.ts";
 
 const product = {
   user_id: "private-id",
@@ -70,4 +70,26 @@ test("AI selection, keyword fallback, score validation and safe drafting", async
   call.mock.mockImplementation(async () => new Response("private", { status: 429 }));
   assert.deepEqual(await queries(product), fallback);
   await assert.rejects(draft(product, post), /HTTP 429/);
+});
+
+test("Gemini catalog, retry and fallback after 503", async (t) => {
+  process.env.GEMINI_API_KEY = "mock";
+  const calls = t.mock.method(globalThis, "fetch", async () => result({ scores: [55] }));
+  calls.mock.mockImplementationOnce(async () =>
+    Response.json({
+      models: [
+        { name: "models/gemini-3.8-flash", supportedGenerationMethods: ["generateContent"] },
+      ],
+    }),
+  );
+  assert.deepEqual(await scoringModels(), ["gemini-3.8-flash"]);
+  for (let i = 0; i < 2; i++)
+    calls.mock.mockImplementationOnce(async () => new Response("", { status: 503 }), i + 1);
+  assert.deepEqual(await score(product, [post]), [55]);
+  assert.deepEqual(
+    calls.mock.calls.slice(1).map((c) => JSON.parse(c.arguments[1].body).model),
+    ["gemini-3.5-flash-lite", "gemini-3.5-flash-lite", "gemini-3.8-flash"],
+  );
+  calls.mock.mockImplementation(async () => new Response("", { status: 503 }));
+  await assert.rejects(score(product, [post]), /Scoring unavailable.*503/);
 });

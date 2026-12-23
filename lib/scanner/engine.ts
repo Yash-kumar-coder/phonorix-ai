@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Product, Post } from "./index";
-import { queries, score, draft, InvalidOutput } from "./ai";
+import { queries, score, draft, scoringModels } from "./ai";
 import {
   candidates,
   exaKey,
@@ -31,13 +31,19 @@ export async function scan(db: SupabaseClient, product: Product) {
   const { user_id, platforms } = product;
   const phrases = await queries(product);
   const searches = [];
+  let redditRaw = 0;
+  const countReddit = (n: number) => {
+    redditRaw += n;
+  };
   const founders = /founder|startup|saas|entrepreneur|indie hacker|first customers/i.test(
     [product.description, product.audience, product.problem, product.keywords].join(" "),
   );
   for (const [i, phrase] of phrases.entries()) {
     if (platforms.includes("Reddit")) {
       if (exaKey() && !redditOAuth())
-        searches.push(searchExa("Reddit", phrase, founders && i === 2, i === 0));
+        searches.push(
+          searchExa("Reddit", phrase, founders && i === 2, i === 0, false, countReddit),
+        );
       else if (i === 0) searches.push(reddit(db, phrases.map((q) => `(${q})`).join(" OR ")));
     }
     if (platforms.includes("LinkedIn"))
@@ -58,6 +64,27 @@ export async function scan(db: SupabaseClient, product: Product) {
     }
   }
 
+  if (
+    platforms.includes("Reddit") &&
+    exaKey() &&
+    !redditOAuth() &&
+    !results.some((post) => post.platform === "Reddit") &&
+    ![...notes].some((note) => note.includes("Reddit"))
+  ) {
+    try {
+      results.push(
+        ...(await searchExa("Reddit", phrases[0], false, false, true, countReddit)),
+      );
+    } catch {
+      notes.add("Reddit metadata search unavailable.");
+    }
+    if (!results.some((post) => post.platform === "Reddit"))
+      notes.add(
+        redditRaw
+          ? `Exa returned ${redditRaw} raw results for Reddit queries but no usable public threads.`
+          : "Exa returned no Reddit results.",
+      );
+  }
   const found = candidates(results);
   const posts = new Set(found.map((post) => post.source_url));
   const report = [`Found ${posts.size} unique posts.`];
@@ -104,7 +131,7 @@ export async function scan(db: SupabaseClient, product: Product) {
     ).data;
   }
 
-  // Prioritize this scan, then fill the rest of the batch with interrupted work.
+  // Reserve one batch for interrupted work even when this scan fills all 30 slots.
   const byUrl = new Map(current.map((row) => [row.source_url, row]));
   const pending = found
     .map((post) => byUrl.get(post.source_url))
@@ -112,11 +139,11 @@ export async function scan(db: SupabaseClient, product: Product) {
   const previous = current.length - pending.length;
   if (previous) report.push(`Previously scored: ${previous}.`);
   const ai = aiProvider();
-  let scores: number[] = [];
+  const scores: number[] = [];
   let drafts = 0;
   if (!ai) notes.add(aiMissing);
   else {
-    if (pending.length < 30) {
+    {
       const { data: unfinished } = await opportunities()
         .in("platform", platforms)
         .is("intent_score", null)
@@ -126,47 +153,62 @@ export async function scan(db: SupabaseClient, product: Product) {
         .throwOnError();
       const retry = unfinished
         .filter((row) => !posts.has(row.source_url))
-        .slice(0, 30 - pending.length);
+        .slice(0, Math.max(6, 30 - pending.length));
       if (retry.length) report.push(`Retried from earlier scans: ${retry.length}.`);
-      pending.push(...retry);
+      const deferred = Math.max(0, pending.length + retry.length - 30);
+      if (deferred) report.push(`Queued for later: ${deferred}.`);
+      pending.splice(30 - retry.length);
+      pending.unshift(...retry);
     }
-    try {
-      scores = await score(product, pending);
-      if (scores.length) report.push(`Scored by ${ai}: ${scores.length}.`);
-    } catch (error) {
-      notes.add(
-        error instanceof Error && error.name === "Error"
-          ? error.message
-          : "Scoring failed. Retry later.",
-      );
-    }
-    // Bound concurrent model calls and avoid repeatedly hitting an exhausted quota.
-    for (let i = 0; i < scores.length; i += 2) {
-      const results = await Promise.allSettled(
-        pending.slice(i, i + 2).map(async (post, j) => {
-          const intent = scores[i + j];
-          const reply = intent >= 50 ? await draft(product, post) : null;
-          await db
-            .rpc("score_opportunity", {
-              p_user: user_id,
-              p_id: post.id,
-              p_score: intent,
-              p_reply: reply,
-            })
-            .throwOnError();
-          if (reply) drafts++;
-        }),
-      );
-      const failures = results.filter((result) => result.status === "rejected");
-      for (const { reason } of failures) {
+    const models = pending.length ? await scoringModels() : [];
+    const used = new Set<string>();
+    const deadline = Date.now() + 120000;
+    for (let start = 0; start < pending.length && Date.now() < deadline; start += 6) {
+      const batch = pending.slice(start, start + 6);
+      let values: number[];
+      try {
+        values = await score(product, batch, models, used);
+        scores.push(...values);
+      } catch (error) {
         notes.add(
-          reason instanceof Error && reason.name === "Error"
-            ? reason.message
-            : "Could not save a result. Retry later.",
+          error instanceof Error && error.name === "Error"
+            ? error.message
+            : "Scoring failed. Retry later.",
         );
+        if (!models.length) break;
+        continue;
       }
-      if (failures.some(({ reason }) => !(reason instanceof InvalidOutput))) break;
+      // Bound concurrent model calls and avoid repeatedly hitting an exhausted quota.
+      for (let i = 0; i < values.length && Date.now() < deadline; i += 2) {
+        const results = await Promise.allSettled(
+          batch.slice(i, i + 2).map(async (post, j) => {
+            const intent = values[i + j];
+            const reply = intent >= 50 ? await draft(product, post) : null;
+            await db
+              .rpc("score_opportunity", {
+                p_user: user_id,
+                p_id: post.id,
+                p_score: intent,
+                p_reply: reply,
+              })
+              .throwOnError();
+            if (reply) drafts++;
+          }),
+        );
+        const failures = results.filter((result) => result.status === "rejected");
+        for (const { reason } of failures) {
+          notes.add(
+            reason instanceof Error && reason.name === "Error"
+              ? reason.message
+              : "Could not save a result. Retry later.",
+          );
+        }
+      }
     }
+    if (scores.length)
+      report.push(`Scored by ${ai}: ${scores.length}. Models: ${[...used].join(", ")}.`);
+    if (Date.now() >= deadline)
+      notes.add("Time limit reached. Unfinished posts remain queued.");
   }
   const all = current
     .flatMap((row) => (row.intent_score === null ? [] : [row.intent_score]))
