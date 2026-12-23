@@ -49,7 +49,7 @@ try {
       assert.doesNotMatch(await p.locator("main").textContent(), /approval queue/i);
     }
     if (route === "/privacy" || route === "/terms") {
-      assert.equal(await p.locator("main time").getAttribute("datetime"), "2026-12-19");
+      assert.equal(await p.locator("main time").getAttribute("datetime"), "2026-12-23");
     }
     for (const width of [1440, 1024, 768, 390, 360, 320]) {
       await p.setViewportSize({ width, height: 840 });
@@ -126,78 +126,44 @@ try {
     assert.equal(await p.getByRole("link", { name: "Dashboard", exact: true }).getAttribute("href"), "/dashboard");
     assert.equal(await p.locator("header").getByRole("link", { name: "Get started", exact: true }).count(), 0);
     await p.getByRole("link", { name: "Dashboard", exact: true }).click();
-    await p.locator("article").first().waitFor();
-    await fits();
-    assert.deepEqual(
-      await p.locator("article .source strong").allTextContents(),
-      supported,
-    );
-    assert.equal(await p.locator(".filters button").count(), 3);
+    const conversations = p.locator(".summary small").filter({ hasText: /^\d+ conversations?$/ });
+    await conversations.waitFor();
+    const total = Number.parseInt(await conversations.innerText(), 10);
+    assert.equal(await p.locator("article").count(), Math.min(total, 20));
+    assert.equal(await p.locator(".filters button[aria-pressed]").count(), 3);
+    assert.doesNotMatch(await p.locator("main").innerText(), /demo data|demo scanning|demo drafts/i);
     await click("Reddit");
-    await p.locator(".summary small").getByText("1 conversation", { exact: true }).waitFor();
-    await click("Edit");
-    await p.getByLabel("Edit draft").fill("Edited demo reply");
-    await click("Save draft");
-    await click("Approve");
-    await p.getByLabel("Status", { exact: true }).selectOption("Approved");
-    assert.equal(await p.locator("article").count(), 1);
-    await click("Undo");
-    await click("Clear filters");
-    await click("Reject");
-    await click("Undo");
-    await p.getByText("Edited demo reply").waitFor();
-    await click("Approve");
-    await p.getByLabel("Status", { exact: true }).selectOption("Posted");
-    await p.getByText("Nothing published").waitFor();
-    for (const name of [
-      "Activity",
-      "Product",
-      "Settings",
-      "Approval Replies",
-    ]) {
+    await conversations.waitFor();
+    assert((await p.locator("article .source strong").allTextContents()).every(name => name === "Reddit"));
+    await p.getByLabel("Status", { exact: true }).selectOption("approved");
+    await conversations.waitFor();
+    assert.equal(await p.locator("article .stamp").count(), await p.locator("article").count());
+    for (const name of ["Activity", "Product", "Settings", "Approval Replies"]) {
       await click("Toggle navigation");
       await fits();
       await click(name);
+      await p.getByRole("heading", { name, exact: true }).waitFor();
       if (name === "Activity") {
-        assert.deepEqual(
-          await p
-            .locator(".totals button")
-            .first()
-            .locator("b")
-            .allTextContents(),
-          ["1", "1", "0", "0"],
-        );
-        assert.equal(await p.locator(".metrics dd").count(), 10);
-        assert(
-          (await p.locator(".metrics dd").allTextContents()).every(
-            (x) => x === "—",
-          ),
-        );
+        const cells = p.locator(".totals button").first().locator("b");
+        await cells.first().waitFor();
+        const [pending, approved, rejected, posted] = (await cells.allTextContents()).map(Number);
+        assert.equal(pending + approved + rejected, total);
+        assert(posted >= 0 && posted <= approved);
       }
       if (name === "Product") {
-        for (const label of [
-          "Name",
-          "One-line description",
-          "Who it is for",
-          "Problem",
-        ])
-          await p.getByLabel(label, { exact: true }).fill("Sample");
-        await click("Save product");
-        await p.getByText("Saved to your account").waitFor();
-        await p.getByRole("heading", { name: "Marketing profile" }).waitFor();
+        await p.getByRole("button", { name: "Save product" }).waitFor();
+        assert.equal(await p.getByRole("switch").count(), 2);
       }
       if (name === "Settings") {
-        await p.getByText(/Locked ON/).waitFor();
-        await p.getByRole("switch").first().click();
-        await p.getByRole("switch").last().click();
+        await p.getByText("Locked ON").waitFor();
+        await p.getByRole("button", { name: "Log out" }).waitFor();
       }
+      if (name === "Approval Replies") await conversations.waitFor();
       for (const width of [1440, 1024, 861, 768, 390, 360, 320]) {
         await p.setViewportSize({ width, height: 840 });
         await fits();
       }
     }
-    await p.getByText("Paused").waitFor();
-    assert.equal(await p.locator(".metrics").count(), 0);
     await p.context().clearCookies();
   }
   await p.setViewportSize({ width: 390, height: 840 });
@@ -215,28 +181,33 @@ try {
   await p.getByRole("link", { name: "Forgot password?" }).click();
   await click("Send reset link");
   await p.getByRole("status").getByText(/highlighted field/).waitFor();
-  await p.getByLabel("Email").fill("demo@example.com");
-  await click("Send reset link");
-  await p.getByRole("status").getByText(/No email was sent/).waitFor();
-  await p.getByRole("link", { name: "Get started", exact: true }).click();
-  await click("Create account");
-  await p.getByRole("heading", { name: "Create account", exact: true }).waitFor();
-  assert.equal(new URL(p.url()).pathname, "/login");
-  await click("Log in");
-  await p.getByRole("heading", { name: "Log in", exact: true }).waitFor();
-  await click("Create account");
-  await p.locator(".google-button svg").waitFor();
-  await click("Continue with Google");
-  await p.getByRole("status").getByText(/Google sign-in is unavailable/).waitFor();
-  await p.getByLabel("Name", { exact: true }).fill("Demo visitor");
-  await p.getByLabel("Email", { exact: true }).fill("demo@example.com");
-  await p.getByLabel("Password", { exact: true }).fill("example-only");
-  await p.getByRole("checkbox").check();
-  await p.locator("form").getByRole("button", { name: "Create account", exact: true }).click();
-  await p.getByRole("status").getByText(/Your details were not sent/).waitFor();
-  assert.equal(new URL(p.url()).pathname, "/login");
-  assert.deepEqual(consoleErrors, []);
-  console.log("Passed");
+  if (process.env.TEST_SESSION_COOKIE) {
+    assert.deepEqual(consoleErrors, []);
+    console.log("Authenticated smoke checks passed");
+  } else {
+    await p.getByLabel("Email").fill("demo@example.com");
+    await click("Send reset link");
+    await p.getByRole("status").getByText(/No email was sent/).waitFor();
+    await p.getByRole("link", { name: "Get started", exact: true }).click();
+    await click("Create account");
+    await p.getByRole("heading", { name: "Create account", exact: true }).waitFor();
+    assert.equal(new URL(p.url()).pathname, "/login");
+    await click("Log in");
+    await p.getByRole("heading", { name: "Log in", exact: true }).waitFor();
+    await click("Create account");
+    await p.locator(".google-button svg").waitFor();
+    await click("Continue with Google");
+    await p.getByRole("status").getByText(/Google sign-in is unavailable/).waitFor();
+    await p.getByLabel("Name", { exact: true }).fill("Demo visitor");
+    await p.getByLabel("Email", { exact: true }).fill("demo@example.com");
+    await p.getByLabel("Password", { exact: true }).fill("example-only");
+    await p.getByRole("checkbox").check();
+    await p.locator("form").getByRole("button", { name: "Create account", exact: true }).click();
+    await p.getByRole("status").getByText(/Your details were not sent/).waitFor();
+    assert.equal(new URL(p.url()).pathname, "/login");
+    assert.deepEqual(consoleErrors, []);
+    console.log("Passed");
+  }
 } finally {
   await b.close();
 }

@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { queries, score, draft } from "../lib/scanner/ai.ts";
+
+const product = {
+  user_id: "private-id",
+  url: "https://private.example",
+  description: "Track invoices for freelancers",
+  audience: "Freelancers",
+  problem: "Late payments",
+  keywords: "invoice tracker, payments",
+};
+const post = {
+  platform: "Reddit",
+  body: "Looking for a tracker. Email me at private@example.com",
+  source_url: "https://www.reddit.com/r/example/comments/abc/",
+};
+function result(value) {
+  return Response.json({
+    choices: [{ finish_reason: "stop", message: { content: JSON.stringify(value) } }],
+  });
+}
+
+test("AI selection, keyword fallback, score validation and safe drafting", async (t) => {
+  const call = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("unexpected fetch");
+  });
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  const fallback = await queries(product);
+  assert.deepEqual(fallback, ["track invoices freelancers", "looking for invoice tracker"]);
+  await assert.rejects(score(product, [post]), /GEMINI_API_KEY/);
+  await assert.rejects(draft(product, post), /OPENAI_API_KEY/);
+  assert.equal(call.mock.callCount(), 0);
+
+  process.env.GEMINI_API_KEY = "test-gemini";
+  process.env.OPENAI_API_KEY = "test-openai";
+  const phrases = ["invoice apps", "how do you track payments"];
+  call.mock.mockImplementationOnce(async () => result({ queries: phrases }));
+  assert.deepEqual(await queries(product), phrases);
+  call.mock.mockImplementationOnce(async () => result({ scores: [49, 50] }));
+  assert.deepEqual(await score(product, [post, post]), [49, 50]);
+  const [url, init] = call.mock.calls.at(-1).arguments;
+  assert.equal(new URL(url).hostname, "generativelanguage.googleapis.com");
+  assert.equal(init.headers.Authorization, "Bearer test-gemini");
+  assert.doesNotMatch(init.body, /private|reddit\.com|test-gemini/);
+  assert.equal(JSON.parse(init.body).model, "gemini-3.5-flash-lite");
+  for (const scores of [[], [101], [-1], [75.1], ["80"], [0, 1]]) {
+    call.mock.mockImplementationOnce(async () => result({ scores }));
+    await assert.rejects(score(product, [post]), /invalid/);
+  }
+  call.mock.mockImplementationOnce(async () => result({ reply: "https://spam.example" }));
+  await assert.rejects(draft(product, post), /link/);
+  assert.equal(JSON.parse(call.mock.calls.at(-1).arguments[1].body).model, "gemini-3.8-flash");
+
+  delete process.env.GEMINI_API_KEY;
+  const reply = "Start with a spreadsheet of due dates.";
+  call.mock.mockImplementationOnce(async () => result({ reply }));
+  assert.equal(await draft(product, post), reply);
+  const [openai, request] = call.mock.calls.at(-1).arguments;
+  assert.equal(new URL(openai).hostname, "api.openai.com");
+  assert.equal(JSON.parse(request.body).model, "gpt-6.2-sol");
+  call.mock.mockImplementation(async () => new Response("private", { status: 429 }));
+  assert.deepEqual(await queries(product), fallback);
+  await assert.rejects(draft(product, post), /HTTP 429/);
+});

@@ -3,13 +3,13 @@
 import "../app/style.css";
 import { browserClient } from "../lib/auth/browser";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
   ArrowRight,
   ArrowLeft,
   ListFilter,
-  RotateCcw,
+  Copy,
   ChevronDown,
   Eye,
   Heart,
@@ -30,7 +30,7 @@ import {
   Settings,
 } from "lucide-react";
 import { Button } from "./ui/button";
-import { examples, scan, platforms } from "../lib/scanner";
+import { platforms, type Reply, type Totals } from "../lib/scanner";
 
 function Logo() {
   return (
@@ -77,10 +77,6 @@ function Badge({ i }: { i: number }) {
     </span>
   );
 }
-type Item = ReturnType<typeof scan>[number] & {
-  status?: "Approved" | "Rejected";
-  edit?: string;
-};
 const tabs = ["Approval Replies", "Activity", "Product", "Settings"];
 const fields = [
   "Name",
@@ -91,23 +87,39 @@ const fields = [
   "Competitors",
   "Keywords",
 ];
-const sample = [
-  examples[0],
-  "Simple invoices and payment reminders",
-  "Solo freelancers",
-  "Chasing overdue payments",
-  "",
-  "",
-  "invoicing, payment reminders",
-];
 const metrics = ["Views", "Likes", "Comments", "Shares", "Link clicks"];
-const states = [
-  "All statuses",
-  "Needs approval",
-  "Approved",
-  "Rejected",
-  "Posted",
-];
+const states = {
+  pending: "Needs approval",
+  approved: "Approved",
+  rejected: "Rejected",
+  posted: "Posted",
+};
+type Status = keyof typeof states;
+const counts = Object.keys(states) as Status[];
+function sum(rows: Totals[], status: Status) {
+  return rows.reduce((total, row) => total + row[status], 0);
+}
+async function request(path: string, body = {}) {
+  try {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    if (typeof result.message === "string")
+      return { ok: response.ok, message: result.message as string };
+  } catch {
+    // A dropped connection can leave a Reddit submission unconfirmed.
+  }
+  return {
+    ok: false,
+    message:
+      path === "/api/reddit"
+        ? "No confirmation received. Check Reddit before trying again."
+        : "Could not confirm the scan. Check your connection and reload.",
+  };
+}
 function Metrics() {
   return (
     <dl className="metrics" aria-label="Post metrics unavailable">
@@ -128,166 +140,233 @@ function Metrics() {
 }
 function Card({
   item,
-  update,
-  busy,
+  refresh,
+  canPost,
   showMetrics,
 }: {
-  item: Item;
-  update: (x: Item) => void;
-  busy: boolean;
+  item: Reply;
+  refresh: () => void;
+  canPost: boolean;
   showMetrics: boolean;
 }) {
-  const i = platforms.indexOf(item.platform);
-  const score = [
-    /\?/.test(item.question),
-    /any|what|how|can|recommend|has anyone/i.test(item.question),
-    /tool|app|tracker|editor|solution|payment|habit|clip/i.test(item.question),
-  ].filter(Boolean).length;
-  const undo = (
-    <Button
-      variant="ghost"
-      onClick={() => update({ ...item, status: undefined })}
-    >
-      <RotateCcw />
-      Undo
-    </Button>
-  );
+  const [edit, setEdit] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState("");
+  const [copied, setCopied] = useState(false);
+  const line =
+    item.body.match(/[^.!?\n]+\?/) || item.body.match(/^[^.!?\n]+[.!]?/);
+  async function review(action: "approve" | "reject" | "edit") {
+    setBusy(true);
+    setFeedback("");
+    try {
+      const client = browserClient();
+      if (!client) throw new Error();
+      const { error } = await client.rpc("review_draft", {
+        p_id: item.id,
+        p_action: action,
+        p_expected: item.reply,
+        p_body: edit?.trim() ?? null,
+      });
+      if (error) throw error;
+      setEdit(undefined);
+      refresh();
+    } catch {
+      setFeedback(
+        "Could not save. Check your connection or refresh to review the latest draft.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function post() {
+    if (!window.confirm("Publish this approved reply on Reddit now?")) return;
+    setBusy(true);
+    setFeedback("");
+    const result = await request("/api/reddit", {
+      id: item.id,
+      body: item.reply,
+    });
+    setFeedback(result.message);
+    refresh();
+    setBusy(false);
+  }
   return (
     <motion.article
       layout="position"
       transition={{ type: "spring", stiffness: 300, damping: 30 }}
     >
       <div className="source row">
-        <Badge i={i} />
+        <Badge i={platforms.indexOf(item.platform)} />
         <strong>{item.platform}</strong>
-        <span>{item.source}</span>
-        {item.status === "Rejected" ? (
-          <>
-            <b role="status">Rejected</b>
-            {undo}
-          </>
-        ) : (
-          <span
-            className="score"
-            title="One point each for a question, a request phrase and a specific need"
-          >
-            <ChartColumn />
-            {score === 3 ? "High intent" : "Intent score"} · {score}/3
+        <a href={item.source_url} target="_blank" rel="noopener noreferrer">
+          View post ↗
+        </a>
+        <span className="score">
+          <ChartColumn />
+          Intent · {item.intent_score}/100
+        </span>
+      </div>
+      <div className="content">
+        <p className="question">
+          {line ? (
+            <>
+              {item.body.slice(0, line.index)}
+              <mark>{line[0]}</mark>
+              {item.body.slice((line.index ?? 0) + line[0].length)}
+            </>
+          ) : (
+            item.body
+          )}
+        </p>
+        <p className="rule">
+          <ShieldCheck />
+          <span>
+            <b>Community rules</b> · {item.rule_note}
           </span>
+        </p>
+        <div className="draft">
+          <small>
+            <Sparkles />
+            Drafted reply
+          </small>
+          {edit !== undefined ? (
+            <textarea
+              autoFocus
+              maxLength={1500}
+              rows={5}
+              aria-label="Edit draft"
+              disabled={busy}
+              value={edit}
+              onChange={(e) => setEdit(e.target.value)}
+            />
+          ) : (
+            <p>{item.reply}</p>
+          )}
+        </div>
+        <div className="actions row">
+          {item.status === "approved" ? (
+            <>
+              <motion.strong
+                role="status"
+                className="stamp"
+                initial={{ scale: 1.25 }}
+                animate={{ scale: 1, rotate: -4 }}
+              >
+                <Check />
+                {item.posted ? "Posted" : "Approved"}
+              </motion.strong>
+              {item.posting && !item.posted ? (
+                <span>Awaiting confirmation. Check Reddit before sharing.</span>
+              ) : (
+                !item.posted && (
+                  <>
+                    <span>
+                      {canPost && item.platform === "Reddit"
+                        ? "Ready to post"
+                        : "Share manually on " + item.platform}
+                    </span>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(item.reply);
+                          setCopied(true);
+                          setFeedback("");
+                        } catch {
+                          setFeedback(
+                            "Select the reply text and copy it manually.",
+                          );
+                        }
+                      }}
+                    >
+                      <Copy />
+                      {copied ? "Copied" : "Copy reply"}
+                    </Button>
+                    {canPost && item.platform === "Reddit" && (
+                      <Button disabled={busy} onClick={post}>
+                        {busy ? "Posting…" : "Post to Reddit"}
+                      </Button>
+                    )}
+                  </>
+                )
+              )}
+            </>
+          ) : item.status === "rejected" ? (
+            <strong role="status">Rejected</strong>
+          ) : edit !== undefined ? (
+            <>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setEdit(undefined)}
+              >
+                Cancel
+              </Button>
+              <Button
+                disabled={busy || !edit.trim() || edit.trim() === item.reply}
+                onClick={() => review("edit")}
+              >
+                Save draft
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                disabled={busy}
+                onClick={() => review("reject")}
+              >
+                <X />
+                Reject
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => setEdit(item.reply)}
+              >
+                <Pencil />
+                Edit
+              </Button>
+              <Button disabled={busy} onClick={() => review("approve")}>
+                <Check />
+                Approve
+              </Button>
+            </>
+          )}
+        </div>
+        {feedback && (
+          <p className="mt-3" role="status">
+            {feedback}
+          </p>
         )}
       </div>
-      {item.status !== "Rejected" && (
-        <div className="content">
-          <p className="question">
-            <mark>{item.question}</mark> {item.context}
-          </p>
-          <p className="rule">
-            <ShieldCheck />
-            <span>
-              <b>Community rule</b> · {item.rule}
-            </span>
-          </p>
-          <div className="draft">
-            <small>
-              <Sparkles />
-              Drafted reply · in your voice
-            </small>
-            {item.edit !== undefined ? (
-              <textarea
-                autoFocus
-                maxLength={1500}
-                rows={5}
-                aria-label="Edit draft"
-                value={item.edit}
-                onChange={(e) => update({ ...item, edit: e.target.value })}
-              />
-            ) : (
-              <p>{item.reply || "Drafting…"}</p>
-            )}
-          </div>
-          <div className="actions row">
-            {item.status === "Approved" ? (
-              <>
-                <motion.strong
-                  role="status"
-                  className="stamp"
-                  initial={{ scale: 1.25 }}
-                  animate={{ scale: 1, rotate: -4 }}
-                >
-                  <Check />
-                  Approved
-                </motion.strong>
-                <span>Demo only · Nothing posted</span>
-                {undo}
-              </>
-            ) : item.edit !== undefined ? (
-              <>
-                <Button
-                  variant="ghost"
-                  onClick={() => update({ ...item, edit: undefined })}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  disabled={!item.edit.trim()}
-                  onClick={() =>
-                    update({
-                      ...item,
-                      reply: item.edit!.trim(),
-                      edit: undefined,
-                    })
-                  }
-                >
-                  Save draft
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={() => update({ ...item, status: "Rejected" })}
-                >
-                  <X />
-                  Reject
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => update({ ...item, edit: item.reply })}
-                >
-                  <Pencil />
-                  Edit
-                </Button>
-                <Button
-                  disabled={busy}
-                  onClick={() => update({ ...item, status: "Approved" })}
-                >
-                  <Check />
-                  Approve
-                </Button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-      {showMetrics && item.status !== "Rejected" && <Metrics />}
+      {showMetrics && item.status !== "rejected" && <Metrics />}
     </motion.article>
   );
 }
-function Activity({ items }: { items: Item[] }) {
-  const [platform, set] = useState("All");
-  const visible = items.filter(
-    (x) => platform === "All" || x.platform === platform,
-  );
+function Activity({
+  items,
+  totals,
+  platform,
+  set,
+}: {
+  items: Reply[];
+  totals: Totals[];
+  platform: string;
+  set: (value: string) => void;
+}) {
   return (
     <>
       <section>
         <h2>Review totals</h2>
-        <p>Based on decisions in this demo session.</p>
+        <p>
+          Posted counts confirmed Reddit replies. These are also included in
+          Approved.
+        </p>
         <div className="totals">
           {["All", ...platforms].map((name, i) => {
-            const rows = items.filter((x) => !i || x.platform === name);
+            const rows = totals.filter((x) => !i || x.platform === name);
             return (
               <button
                 key={name}
@@ -298,20 +377,12 @@ function Activity({ items }: { items: Item[] }) {
                   {i > 0 && <Badge i={i - 1} />}
                   {i ? name : "All platforms"}
                 </span>
-                {["Needs approval", "Approved", "Rejected", "Posted"].map(
-                  (s) => (
-                    <span key={s}>
-                      {s}
-                      <b>
-                        {
-                          rows.filter(
-                            (x) => (x.status || "Needs approval") === s,
-                          ).length
-                        }
-                      </b>
-                    </span>
-                  ),
-                )}
+                {counts.map((key) => (
+                  <span key={key}>
+                    {states[key]}
+                    <b>{sum(rows, key)}</b>
+                  </span>
+                ))}
               </button>
             );
           })}
@@ -320,17 +391,17 @@ function Activity({ items }: { items: Item[] }) {
       <section>
         <h2>Post performance</h2>
         <p>
-          No live posts or connected accounts. A dash means the platform has
-          supplied no data.
+          Engagement metrics are unavailable. Manual shares are not tracked.
         </p>
-        {visible.map((x) => (
-          <div className="record" key={x.platform}>
+        {!items.length && <p>No replies yet.</p>}
+        {items.map((x) => (
+          <div className="record" key={x.id}>
             <div className="row">
               <Badge i={platforms.indexOf(x.platform)} />
               <strong>{x.platform}</strong>
-              <small>Reply · {x.status || "Needs approval"}</small>
+              <small>Reply · {x.posted ? "Posted" : states[x.status]}</small>
             </div>
-            <p>{x.question}</p>
+            <p>{x.body}</p>
             <Metrics />
           </div>
         ))}
@@ -344,6 +415,9 @@ type WorkspaceProps = {
   initial?: string[];
   selected?: string[];
   loadFailed: boolean;
+  notices: string[];
+  lastScan?: string;
+  canPost: boolean;
 };
 function Workspace({
   userId,
@@ -351,6 +425,9 @@ function Workspace({
   initial,
   selected,
   loadFailed,
+  notices,
+  lastScan,
+  canPost,
 }: WorkspaceProps) {
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
@@ -369,62 +446,93 @@ function Workspace({
   }
   const [tab, select] = useState(0),
     [menu, toggle] = useState(false),
-    [profile, generate] = useState(initial ?? sample),
-    [items, setItems] = useState<Item[]>(() => scan(initial?.[1] ?? sample[0])),
+    [profile, generate] = useState(initial),
     [filter, filterBy] = useState("All"),
-    [status, setStatus] = useState(states[0]),
+    [status, setStatus] = useState(""),
+    [offset, setOffset] = useState(0),
+    [inbox, setInbox] = useState<{ items: Reply[]; totals: Totals[] }>(),
     [error, warn] = useState(""),
+    [version, reload] = useState(0),
+    [message, setMessage] = useState(lastScan ?? ""),
     [busy, setBusy] = useState(false),
-    [paused, pause] = useState(false),
     [showMetrics, show] = useState(true),
-    [saved, save] = useState(false);
-  const [enabled, setEnabled] = useState<string[]>(selected ?? [...platforms]);
-  async function start(p: string) {
-    warn("");
-    const results = scan(p);
-    setItems(results.map((x) => ({ ...x, reply: "" })));
-    setBusy(true);
-    try {
-      const { simulateReadableStream } = await import("ai");
-      await Promise.all(
-        results.map(async (item, i) => {
-          const reader = simulateReadableStream({
-            chunks: item.reply.split(/(?<= )/),
-            chunkDelayInMs: 32,
-          }).getReader();
-          while (true) {
-            const chunk = await reader.read();
-            if (chunk.done) break;
-            setItems((old) =>
-              old.map((x, j) =>
-                i === j ? { ...x, reply: x.reply + chunk.value } : x,
-              ),
-            );
-          }
-        }),
-      );
-    } catch {
-      setItems(results);
-      warn("Streaming unavailable. Showing complete demo drafts.");
+    [saved, save] = useState(false),
+    [dirty, setDirty] = useState(false),
+    [active, setActive] = useState(selected ?? []),
+    [enabled, setEnabled] = useState(selected ?? platforms);
+  const refresh = () => reload((v) => v + 1);
+  const visible = inbox?.items ?? [];
+  const rows =
+    inbox?.totals.filter(
+      (row) => filter === "All" || row.platform === filter,
+    ) ?? [];
+  const count = status
+    ? sum(rows, status as Status)
+    : sum(rows, "pending") + sum(rows, "approved") + sum(rows, "rejected");
+  useEffect(() => {
+    let current = true;
+    async function load() {
+      warn("");
+      const result = await browserClient()?.rpc("review_inbox", {
+        p_platform: filter === "All" ? null : filter,
+        p_status: status || null,
+        p_offset: offset,
+      });
+      if (!current) return;
+      if (!result?.data || result.error) {
+        setInbox(undefined);
+        warn(
+          result?.error?.code === "PGRST202"
+            ? "Ask your administrator to apply the Intent Engine database migration."
+            : "Could not load replies. Check your connection and session.",
+        );
+      } else if (!result.data.items.length && offset) {
+        setOffset(offset - 20);
+      } else {
+        setInbox(result.data);
+      }
     }
-    setBusy(false);
+    void load();
+    return () => {
+      current = false;
+    };
+  }, [filter, status, offset, version]);
+  function changeFilter(platform: string, value: string, page = 0) {
+    setInbox(undefined);
+    filterBy(platform);
+    setStatus(value);
+    setOffset(page);
+    refresh();
   }
-  const visible = items.filter(
-    (x) =>
-      enabled.includes(x.platform) &&
-      (filter === "All" || x.platform === filter) &&
-      (status === states[0] || status === (x.status || "Needs approval")),
-  );
-  const pending = items.filter(
-    (x) => enabled.includes(x.platform) && !x.status,
-  ).length;
   function go(i: number) {
+    if (tab === 2 && i !== 2) {
+      setEnabled(profile ? active : platforms);
+      save(false);
+      setDirty(false);
+    }
     select(i);
     toggle(false);
-    filterBy("All");
-    setStatus(states[0]);
+    setProblem("");
+    changeFilter("All", "");
     window.scrollTo(0, 0);
   }
+  async function start() {
+    setBusy(true);
+    setMessage("Searching public posts, scoring intent and drafting replies…");
+    const result = await request("/api/scan");
+    setMessage(result.message);
+    if (result.ok) go(0);
+    else refresh();
+    setBusy(false);
+  }
+  const scanButton = (
+    <Button
+      disabled={busy || saving || !active.length || loadFailed}
+      onClick={start}
+    >
+      {busy ? "Scanning…" : "Find customers now"}
+    </Button>
+  );
   return (
     <div className="dashboard">
       <aside>
@@ -454,7 +562,9 @@ function Workspace({
               >
                 <Icon />
                 {name}
-                {i === 0 && <span>{pending}</span>}
+                {i === 0 && inbox && (
+                  <span>{sum(inbox.totals, "pending")}</span>
+                )}
               </Button>
             );
           })}
@@ -464,7 +574,7 @@ function Workspace({
             <Package />
             <span>
               <small>Product</small>
-              {profile[0]}
+              {profile?.[0] || "Set up product"}
             </span>
           </button>
           <a href="/">
@@ -476,18 +586,23 @@ function Workspace({
       <main>
         <div className="top">
           <div className="row">
-            <span className={paused ? "radar paused" : "radar"}>
+            <span className={busy ? "radar" : "radar paused"}>
               <Radio />
-              {paused || !enabled.length ? "Paused" : "Demo scanning"}
+              {busy
+                ? "Scanning"
+                : !profile
+                  ? "Set up product"
+                  : active.length
+                    ? "Idle"
+                    : "Paused"}
             </span>
             <div className="row networks">
               {platforms.map(
                 (name, i) =>
-                  enabled.includes(name) && <Badge key={name} i={i} />,
+                  active.includes(name) && <Badge key={name} i={i} />,
               )}
             </div>
           </div>
-          <small className="tag">Demo data</small>
         </div>
         <div className="workspace">
           <h1>{tabs[tab]}</h1>
@@ -497,10 +612,31 @@ function Workspace({
                 "Read the highlighted line, check the draft, and decide. Nothing posts without you. Indie Hackers, Product Hunt and X are coming soon.",
                 "Track your reviews and see what each platform reports.",
                 "Describe your product once to shape your reply drafts.",
-                "Control your demo workspace and review the publishing rules.",
+                "Control your workspace and review the publishing rules.",
               ][tab]
             }
           </p>
+          {(tab === 0 || tab === 2) && notices.length > 0 && (
+            <ul className="notices">
+              {notices.map((notice) => (
+                <li key={notice}>{notice}</li>
+              ))}
+            </ul>
+          )}
+          {message && (busy || tab === 0 || tab === 2) && (
+            <p className="mb-4" role="status">
+              {message}
+            </p>
+          )}
+          {tab < 2 && error && (
+            <p role="alert">
+              {error}{" "}
+              <Button variant="outline" onClick={refresh}>
+                Retry
+              </Button>
+            </p>
+          )}
+          {tab < 2 && !error && !inbox && <p role="status">Loading replies…</p>}
           {tab === 0 && (
             <>
               <div className="filters">
@@ -511,7 +647,7 @@ function Workspace({
                       aria-label={name}
                       aria-pressed={filter === name}
                       variant={filter === name ? "default" : "ghost"}
-                      onClick={() => filterBy(name)}
+                      onClick={() => changeFilter(name, status)}
                     >
                       {i > 0 && <Badge i={i - 1} />}
                       {name}
@@ -523,79 +659,118 @@ function Workspace({
                   <select
                     aria-label="Status"
                     value={status}
-                    onChange={(e) => setStatus(e.target.value)}
+                    onChange={(e) => changeFilter(filter, e.target.value)}
                   >
-                    {states.map((x) => (
-                      <option key={x}>{x}</option>
+                    <option value="">All statuses</option>
+                    {counts.map((key) => (
+                      <option key={key} value={key}>
+                        {states[key]}
+                      </option>
                     ))}
                   </select>
                   <ChevronDown />
                 </label>
+                {active.length ? (
+                  scanButton
+                ) : (
+                  <Button onClick={() => go(2)}>
+                    {profile ? "Choose platforms" : "Set up product"}
+                  </Button>
+                )}
               </div>
               <div className="summary">
                 <small aria-live="polite">
-                  {visible.length}{" "}
-                  {visible.length === 1 ? "conversation" : "conversations"}
+                  {inbox && (
+                    <>
+                      {count} {count === 1 ? "conversation" : "conversations"}
+                    </>
+                  )}
                 </small>
                 <span>
                   <LockKeyhole />
                   Nothing posts without your approval
                 </span>
               </div>
-              {error && <p role="alert">{error}</p>}
-              {!visible.length && (
+              {inbox && !visible.length && (
                 <section role="status">
-                  <h2>
-                    {status === "Posted"
-                      ? "Nothing published"
-                      : "No matching drafts"}
-                  </h2>
-                  <p>
-                    {status === "Posted"
-                      ? "Approvals stay in this demo. No replies are sent."
-                      : "Try a different platform or review status."}
-                  </p>
-                  <Button variant="outline" onClick={() => go(tab)}>
-                    Clear filters
-                  </Button>
+                  {status || filter !== "All" ? (
+                    <>
+                      <h2>No matching drafts</h2>
+                      <Button variant="outline" onClick={() => go(tab)}>
+                        Clear filters
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <h2>No replies yet</h2>
+                      <p>
+                        {!profile
+                          ? "Save your product to start finding conversations."
+                          : !active.length
+                            ? "Choose a platform in Product to start scanning."
+                            : "New drafts will appear here when a scan finds relevant requests for help."}
+                      </p>
+                    </>
+                  )}
                 </section>
               )}
               {visible.map((item) => (
                 <Card
-                  key={item.platform}
+                  key={item.id}
                   item={item}
-                  busy={busy}
+                  canPost={canPost}
                   showMetrics={showMetrics}
-                  update={(x) =>
-                    setItems((current) =>
-                      current.map((y) => (y.platform === x.platform ? x : y)),
-                    )
-                  }
+                  refresh={refresh}
                 />
               ))}
               <details>
                 <summary>How is intent scored?</summary>
                 <p>
-                  Each demo post earns one point for a question mark, one for a
-                  request phrase and one for naming a specific tool or need. All
-                  three signals indicate high intent. This is a text check, not
-                  a probability of purchase.
+                  AI scores how closely a post matches your product and how
+                  clearly it asks for help. Only scores of 50 or higher out of
+                  100 qualify for a reply. Review each original post before
+                  approving.
                 </p>
               </details>
             </>
           )}
-          {tab === 1 && (
+          {tab === 1 && inbox && (
             <Activity
-              items={items.filter((item) => enabled.includes(item.platform))}
+              items={visible}
+              totals={inbox.totals}
+              platform={filter}
+              set={(name) => changeFilter(name, "")}
             />
+          )}
+          {tab < 2 && inbox && (offset > 0 || count > 20) && (
+            <div className="actions row">
+              <Button
+                variant="outline"
+                disabled={!offset}
+                onClick={() => changeFilter(filter, status, offset - 20)}
+              >
+                Previous
+              </Button>
+              <small>
+                {offset + 1}–{offset + visible.length} of {count}
+              </small>
+              <Button
+                variant="outline"
+                disabled={offset + 20 >= count}
+                onClick={() => changeFilter(filter, status, offset + 20)}
+              >
+                Next
+              </Button>
+            </div>
           )}
           {tab === 2 && (
             <>
               <section>
                 <h2>Product details</h2>
                 <p>
-                  Save product details and platform choices to your account.
-                  Replies remain examples.
+                  Manual and scheduled scans can send product details and public
+                  posts to AI and search providers. To pause, uncheck all
+                  platforms and save.
                 </p>
                 {loadFailed && (
                   <p role="alert">
@@ -605,7 +780,7 @@ function Workspace({
                 {problem && <p role="alert">{problem}</p>}
                 <form
                   className="product"
-                  onChange={() => save(false)}
+                  onChange={() => setDirty(true)}
                   onSubmit={async (e) => {
                     e.preventDefault();
                     if (saving || busy || loadFailed) return;
@@ -650,11 +825,11 @@ function Workspace({
                     } finally {
                       setSaving(false);
                     }
-                    if (values.some((v, i) => v !== profile[i])) {
-                      generate(values);
-                      void start(values[1]);
-                    }
+                    generate(values);
+                    setActive(enabled);
+                    setMessage("");
                     save(true);
+                    setDirty(false);
                   }}
                 >
                   {fields.map((x, i) => (
@@ -663,12 +838,12 @@ function Workspace({
                       {i >= 4 && <span> · optional</span>}
                       <input
                         name={x}
-                        disabled={saving || loadFailed}
+                        disabled={saving || busy || loadFailed}
                         type={i === 4 ? "url" : "text"}
                         required={i < 4}
                         pattern={i === 4 ? "https?://.+" : ".*\\S.*"}
                         maxLength={i === 0 ? 70 : 200}
-                        defaultValue={profile === sample ? "" : profile[i]}
+                        defaultValue={profile?.[i] ?? ""}
                         placeholder={
                           i === 4
                             ? "https://…"
@@ -679,18 +854,16 @@ function Workspace({
                       />
                     </label>
                   ))}
-                  <p>
-                    Changing details replaces the current demo drafts and review
-                    decisions.
-                  </p>
                   <Button disabled={saving || busy || loadFailed}>
-                    {saving
-                      ? "Saving…"
-                      : busy
-                        ? "Preparing demo replies…"
-                        : "Save product"}
+                    {saving ? "Saving…" : "Save product"}
                   </Button>
                 </form>
+                {profile && !dirty && (
+                  <div className="actions row">
+                    {saved && <span role="status">Saved to your account</span>}
+                    {active.length ? scanButton : <span>Scanning paused</span>}
+                  </div>
+                )}
               </section>
               <section>
                 <h2>Platforms</h2>
@@ -701,10 +874,10 @@ function Workspace({
                     <input
                       type="checkbox"
                       role="switch"
-                      disabled={saving || loadFailed}
+                      disabled={saving || busy || loadFailed}
                       checked={enabled.includes(platform)}
                       onChange={(event) => {
-                        save(false);
+                        setDirty(true);
                         setEnabled(
                           event.target.checked
                             ? [...enabled, platform]
@@ -721,34 +894,30 @@ function Workspace({
                   </label>
                 ))}
               </section>
-              <section role="status">
-                <small>
-                  {saved
-                    ? "Saved to your account"
-                    : profile === sample
-                      ? "Example profile"
-                      : "Current profile"}
-                </small>
-                <h2>Marketing profile</h2>
-                <h3>{profile[0]}</h3>
-                <p>{profile[1]}</p>
-                <h3>Audience and buying signals</h3>
-                <p>
-                  Look for {profile[2]} asking about {profile[3]}. Match
-                  requests mentioning {profile[6] || profile[1]}
-                  {profile[5] && " or alternatives to " + profile[5]}.
-                </p>
-                <h3>Reply guidance</h3>
-                <p>
-                  Lead with practical advice, disclose your affiliation and
-                  respect community rules.{" "}
-                  {profile[4] &&
-                    "Only share " + profile[4] + " when invited and allowed."}
-                </p>
-                <Button variant="outline" onClick={() => go(0)}>
-                  Review replies <ArrowRight />
-                </Button>
-              </section>
+              {profile && (
+                <section>
+                  <small>Saved product</small>
+                  <h2>Marketing profile</h2>
+                  <h3>{profile[0]}</h3>
+                  <p>{profile[1]}</p>
+                  <h3>Audience and buying signals</h3>
+                  <p>
+                    Look for {profile[2]} asking about {profile[3]}. Match
+                    requests mentioning {profile[6] || profile[1]}
+                    {profile[5] && " or alternatives to " + profile[5]}.
+                  </p>
+                  <h3>Reply guidance</h3>
+                  <p>
+                    Lead with practical advice, disclose your affiliation and
+                    respect community rules.{" "}
+                    {profile[4] &&
+                      "Only share " + profile[4] + " when invited and allowed."}
+                  </p>
+                  <Button variant="outline" onClick={() => go(0)}>
+                    Review replies <ArrowRight />
+                  </Button>
+                </section>
+              )}
             </>
           )}
           {tab === 3 && (
@@ -785,8 +954,8 @@ function Workspace({
                   <div>
                     <strong>Nothing posts without your approval</strong>
                     <p>
-                      Every draft requires a decision. Even approved drafts stay
-                      here in demo mode.
+                      Every draft requires a decision. Approval alone never
+                      publishes a reply.
                     </p>
                   </div>
                   <strong className="locked">
@@ -803,7 +972,9 @@ function Workspace({
                     <span>
                       {i === 1
                         ? "Assisted mode · Share manually"
-                        : "Demo only · No live connection"}
+                        : canPost
+                          ? "Post after approval"
+                          : "Copy and share manually"}
                     </span>
                   </div>
                 ))}
@@ -816,18 +987,6 @@ function Workspace({
                 <h2>Workspace preferences</h2>
                 <label className="setting">
                   <span>
-                    <strong>Demo scanning</strong>Animate the scanning
-                    indicator. No live searches or DMs.
-                  </span>
-                  <input
-                    type="checkbox"
-                    role="switch"
-                    checked={!paused}
-                    onChange={() => pause(!paused)}
-                  />
-                </label>
-                <label className="setting">
-                  <span>
                     <strong>Show post metrics</strong>Display the engagement row
                     on review cards.
                   </span>
@@ -838,9 +997,7 @@ function Workspace({
                     onChange={() => show(!showMetrics)}
                   />
                 </label>
-                <p>
-                  Demo preferences and review decisions reset when you reload.
-                </p>
+                <p>This display preference resets when you reload.</p>
               </section>
             </>
           )}

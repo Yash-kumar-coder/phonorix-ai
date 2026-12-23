@@ -179,7 +179,6 @@ aside nav button span {
   border-bottom: var(--line);
 }
 .radar,
-.tag,
 .score,
 .locked {
   padding: 6px 11px;
@@ -188,8 +187,17 @@ aside nav button span {
   background: white;
   white-space: nowrap;
 }
-.tag {
-  border-style: dashed;
+.notices {
+  background: white;
+  border: var(--edge);
+  border-radius: 12px;
+  color: var(--body);
+  font-size: 13px;
+  margin-bottom: 20px;
+  padding: 12px 16px;
+}
+.notices li + li {
+  margin-top: 6px;
 }
 .radar {
   font-size: 13px;
@@ -361,8 +369,10 @@ section {
   border-bottom: var(--line);
   font-size: 14px;
 }
-.source > span:not(.badge, .score) {
-  color: var(--muted);
+.source a {
+  color: var(--body);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .source b,
 .score,
@@ -450,6 +460,8 @@ mark {
   padding: 5px 10px;
   border-radius: 6px;
   border: 2px solid;
+  color: #2b5cff;
+  background: white;
   font-size: 12px;
 }
 .metrics {
@@ -665,6 +677,9 @@ section > small {
   }
   header nav a:last-child {
     padding: 0 9px;
+  }
+  .filters > button {
+    width: 100%;
   }
   .filters > div {
     width: 100%;

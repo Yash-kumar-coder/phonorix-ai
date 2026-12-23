@@ -1,10 +1,11 @@
 import { redirect } from "next/navigation";
 import { authClient, verifiedUser } from "../../lib/auth/server";
 import { pageMetadata } from "../../components/public-page";
+import { notices, canPost } from "../../lib/scanner/server";
 import Site from "../../components/site";
 export const metadata = pageMetadata(
-  "Demo dashboard",
-  "Review, edit and approve example replies.",
+  "Approval Replies",
+  "Review, edit and approve replies to public posts.",
   "/dashboard",
   false,
 );
@@ -15,7 +16,7 @@ export default async function Page() {
   const { data, error } = await client
     .from("products")
     .select(
-      "name,description,audience,problem,url,competitors,keywords,platforms",
+      "name,description,audience,problem,url,competitors,keywords,platforms,scan_message",
     )
     .eq("user_id", user.id)
     .maybeSingle();
@@ -36,6 +37,9 @@ export default async function Page() {
       email={user.email}
       initial={initial}
       selected={data?.platforms}
+      notices={notices()}
+      canPost={canPost(user.id)}
+      lastScan={data?.scan_message ? "Last scan · " + data.scan_message : undefined}
       loadFailed={!!error}
     />
   );
