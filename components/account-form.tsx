@@ -15,6 +15,29 @@ export default function AccountForm({
   const reset = mode === "reset";
   const update = mode === "update";
   const [busy, setBusy] = useState(false);
+
+  async function signInWithGoogle() {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const client = browserClient();
+      if (!client) {
+        setMessage("Authentication is unavailable.");
+        return;
+      }
+      const { error } = await client.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo: window.location.origin + "/auth/callback" },
+      });
+      if (error) setMessage("Could not start Google sign-in. Please try again.");
+    } catch {
+      setMessage("Could not reach authentication. Please retry.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -112,7 +135,7 @@ export default function AccountForm({
               ? "Enter your account email to request a reset link."
               : update
                 ? "Choose a new password for your account."
-                : "Use the email and password for your Phonorix AI account."}
+                : "Continue with Google or use your email and password."}
       </p>
       <div className="public-card">
         {mode === "login" && (
@@ -120,11 +143,8 @@ export default function AccountForm({
             <button
               className="google-button"
               type="button"
-              onClick={() =>
-                setMessage(
-                  "Google sign-in is unavailable. Please use email and password.",
-                )
-              }
+              disabled={busy}
+              onClick={signInWithGoogle}
             >
               {/* Google G artwork from Google Identity. */}
               <svg

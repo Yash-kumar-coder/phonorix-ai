@@ -36,7 +36,7 @@ The public demo and landing illustration use local examples. The signed-in dashb
    - https://phonorix-ai.vercel.app/auth/callback?recovery=1
    - http://localhost:3000/auth/callback
    - http://localhost:3000/auth/callback?recovery=1
-5. Verify signup, email confirmation, Product save and reload, Settings → Log out, login and Forgot password → /update-password. Google sign-in is unavailable pending OAuth setup.
+5. Verify signup, email confirmation, Product save and reload, Settings → Log out, login and Forgot password → /update-password. Enable Google in Supabase Auth and register the Supabase provider callback in Google Cloud. Continue with Google returns through the same site `/auth/callback` route. No Google credentials belong in the frontend.
 
 ## Intent Engine setup
 
