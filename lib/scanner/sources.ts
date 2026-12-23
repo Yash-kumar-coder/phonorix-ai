@@ -3,6 +3,11 @@ import type { Post } from "./index";
 const limit = 15;
 const maxCharacters = 1800;
 
+// PostgreSQL rejects NUL and lone UTF-16 surrogates. Unicode mode preserves intact pairs.
+function excerpt(body: string) {
+  return body.slice(0, maxCharacters).replace(/[\uD800-\uDFFF]/gu, "").replaceAll("\0", "");
+}
+
 export class Rejected extends Error {}
 
 class Forbidden extends Rejected {}
@@ -134,7 +139,7 @@ async function redditListing(query: string): Promise<Post[]> {
       platform: "Reddit",
       source_url: path,
       ...(p.created_utc && { published: p.created_utc * 1000 }),
-      body: body.slice(0, maxCharacters),
+      body: excerpt(body),
     });
   }
   return posts;
@@ -200,7 +205,7 @@ export async function searchExa(
       posts.push({
         platform,
         source_url,
-        body: body.slice(0, maxCharacters),
+        body: excerpt(body),
         ...(Date.parse(row.publishedDate) && { published: Date.parse(row.publishedDate) }),
       });
   }

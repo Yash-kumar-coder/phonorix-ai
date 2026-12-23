@@ -84,10 +84,19 @@ export async function scan(db: SupabaseClient, product: Product) {
           ? "Check the subreddit rules before posting. Disclose any affiliation and avoid promotional links."
           : "LinkedIn is manual. Check the original post and share your reply yourself.",
     }));
-    await db
-      .from("opportunities")
-      .upsert(rows, { onConflict: "user_id,source_url", ignoreDuplicates: true })
-      .throwOnError();
+    // Split only rejected data batches. Never fan out on auth or network failures.
+    async function save(batch: typeof rows): Promise<number> {
+      const { error } = await db
+        .from("opportunities")
+        .upsert(batch, { onConflict: "user_id,source_url", ignoreDuplicates: true });
+      if (!error) return 0;
+      if (!/^(22|23)/.test(error.code)) throw error;
+      if (batch.length === 1) return 1;
+      const mid = Math.floor(batch.length / 2);
+      return (await save(batch.slice(0, mid))) + (await save(batch.slice(mid)));
+    }
+    const skipped = await save(rows);
+    if (skipped) report.push(`Skipped invalid posts: ${skipped}.`);
     current = (
       await opportunities()
         .in("source_url", [...posts.keys()])

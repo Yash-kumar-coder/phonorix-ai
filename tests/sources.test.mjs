@@ -197,3 +197,30 @@ test("Exa targets founder threads and prioritizes recent requests across searche
   assert.equal(candidates(many).length, 30);
   assert.equal(candidates(many)[0].published, 39);
 });
+
+test("Reddit and Exa excerpts stay valid for PostgreSQL at a split Unicode letter", async (t) => {
+  const text = "𝗳" + "a".repeat(1797) + "𝗹";
+  assert.equal(text.slice(0, 1800).isWellFormed(), false);
+  process.env.EXA_API_KEY = "test-key";
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      results: [
+        { url: "https://linkedin.com/posts/test-activity-123-abc", text },
+        { url: "https://linkedin.com/posts/test-activity-124-abc", text: "a\0b\ud835c" },
+      ],
+    }),
+  );
+  const [post, dirty] = await searchExa("LinkedIn", "help");
+  assert.equal(post.body, text.slice(0, 1799));
+  assert.equal(dirty.body, "abc");
+  delete process.env.EXA_API_KEY;
+  delete process.env.REDDIT_CLIENT_ID;
+  mock.mock.mockImplementationOnce(async () =>
+    Response.json({
+      data: {
+        children: [{ kind: "t3", data: { title: text, permalink: "/r/test/comments/123/" } }],
+      },
+    }),
+  );
+  assert.equal((await searchReddit("help"))[0].body, post.body);
+});
