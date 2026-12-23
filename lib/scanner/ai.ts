@@ -86,10 +86,10 @@ export async function queries(product: Product): Promise<string[]> {
     const { queries } = await ask(
       product,
       [],
-      "Generate two concise buyer search phrases from the description. First, two or three Reddit keywords. Second, a natural LinkedIn request for recommendations. No brand names or operators.",
-      z.object({ queries: z.array(z.string().trim().min(2).max(100)).length(2) }),
+      "Write three distinct short first-person questions a member of the target audience would post about the problem solved by this product. First ask how to achieve the specific goal. Second ask for tool recommendations. Third describe struggling with the problem and ask what worked for peers. Use concrete buyer vocabulary, no marketing copy, brands, links or search operators.",
+      z.object({ queries: z.array(z.string().trim().min(2).max(100)).length(3) }),
     );
-    if (queries.every((q) => q === clean(q))) return queries;
+    if (new Set(queries).size === 3 && queries.every((q) => q === clean(q))) return queries;
   } catch {
     // Search can proceed on keywords even if generation is unavailable.
   }
@@ -103,7 +103,13 @@ export async function queries(product: Product): Promise<string[]> {
   const keyword = clean(product.keywords).split(",")[0].trim();
   const topic = (words.length ? words : terms).slice(0, 3).join(" ") || keyword;
   if (!topic) throw new Error("Add descriptive words or keywords to your product.");
-  return [topic, `looking for ${keyword || topic}`];
+  const problem = clean(product.problem).slice(0, 70) || topic;
+  const audience = clean(product.audience).slice(0, 45);
+  return [
+    `How do I solve this problem: ${problem}?`,
+    `Looking for a ${keyword || topic} tool. Any recommendations?`,
+    `${audience} struggling with ${problem}. What worked for you?`,
+  ];
 }
 
 export async function score(product: Product, posts: Post[]): Promise<number[]> {

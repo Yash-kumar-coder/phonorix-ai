@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { postReddit, RateLimit, searchExa, searchReddit } from "../lib/scanner/sources.ts";
+import {
+  candidates,
+  postReddit,
+  RateLimit,
+  searchExa,
+  searchReddit,
+} from "../lib/scanner/sources.ts";
 
 test("Reddit public and OAuth search, provider throttling and explicit posting", async (t) => {
   delete process.env.EXA_API_KEY;
@@ -118,7 +124,7 @@ test("Exa Reddit search requires a key and only returns canonical thread URLs", 
   ]);
   const [endpoint, init] = call.mock.calls[0].arguments;
   assert.equal(endpoint, "https://api.exa.ai/search");
-  assert.deepEqual(JSON.parse(init.body).includeDomains, ["reddit.com/r/"]);
+  assert.deepEqual(JSON.parse(init.body).includeDomains, ["reddit.com"]);
 });
 
 test("Reddit uses Exa directly without credentials and after OAuth 403, never after a 429", async (t) => {
@@ -142,4 +148,52 @@ test("Reddit uses Exa directly without credentials and after OAuth 403, never af
   assert.equal(api.mock.calls.at(-1).arguments[0], "https://api.exa.ai/search");
   api.mock.mockImplementationOnce(async () => new Response("", { status: 429 }));
   await assert.rejects(searchReddit("invoices"), RateLimit);
+});
+
+test("Exa targets founder threads and prioritizes recent requests across searches", async (t) => {
+  process.env.EXA_API_KEY = "test-key";
+  const mock = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      results: [
+        {
+          url: "https://reddit.com/r/SaaS/comments/a/help",
+          title: "How do I find customers?",
+          publishedDate: "2026-10-01",
+        },
+        {
+          url: "https://www.reddit.com/r/SaaS/comments/a/duplicate",
+          title: "How do I find customers?",
+          publishedDate: "2026-10-01",
+        },
+        {
+          url: "https://www.reddit.com/r/startups/comments/b/tools",
+          title: "Any recommendations?",
+          publishedDate: "2026-11-01",
+        },
+        {
+          url: "https://www.reddit.com/r/startups/comments/c/ad",
+          title: "Product launch",
+          publishedDate: "2026-12-01",
+        },
+      ],
+    }),
+  );
+  const question = "How do I find my first customers?";
+  const rows = await searchExa("Reddit", question, true, true);
+  const params = JSON.parse(mock.mock.calls[0].arguments[1].body);
+  assert.equal(params.query, question);
+  assert.equal(params.includeDomains.length, 4);
+  assert.ok(params.includeDomains.includes("reddit.com/r/SaaS/"));
+  assert.ok(Date.parse(params.startPublishedDate) < Date.now());
+  assert.deepEqual(
+    candidates(rows).map((p) => p.body),
+    ["Any recommendations?", "How do I find customers?", "Product launch"],
+  );
+  const many = Array.from({ length: 40 }, (_, i) => ({
+    body: "help?",
+    source_url: String(i),
+    published: i,
+  }));
+  assert.equal(candidates(many).length, 30);
+  assert.equal(candidates(many)[0].published, 39);
 });

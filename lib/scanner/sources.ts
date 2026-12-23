@@ -1,6 +1,6 @@
 import type { Post } from "./index";
 
-const limit = 8;
+const limit = 15;
 const maxCharacters = 1800;
 
 export class Rejected extends Error {}
@@ -133,6 +133,7 @@ async function redditListing(query: string): Promise<Post[]> {
     posts.push({
       platform: "Reddit",
       source_url: path,
+      ...(p.created_utc && { published: p.created_utc * 1000 }),
       body: body.slice(0, maxCharacters),
     });
   }
@@ -154,7 +155,12 @@ function exaPostUrl(platform: Post["platform"], raw: string) {
   if (match) return `https://www.linkedin.com/feed/update/urn:li:${match[1]}:${match[2]}/`;
 }
 
-export async function searchExa(platform: Post["platform"], query: string): Promise<Post[]> {
+export async function searchExa(
+  platform: Post["platform"],
+  query: string,
+  communities = false,
+  recent = false,
+): Promise<Post[]> {
   const key = exaKey();
   if (!key) throw new Error(`${platform} search requires EXA_API_KEY.`);
   const reddit = platform === "Reddit";
@@ -162,18 +168,28 @@ export async function searchExa(platform: Post["platform"], query: string): Prom
     method: "POST",
     headers: { "x-api-key": key, "Content-Type": "application/json" },
     body: JSON.stringify({
-      query: reddit ? `Can anyone recommend a solution for ${query}?` : query,
+      query,
+      ...(recent && {
+        startPublishedDate: new Date(Date.now() - 90 * 86400000).toISOString(),
+      }),
       includeDomains: reddit
-        ? ["reddit.com/r/"]
+        ? communities
+          ? [
+              "reddit.com/r/SaaS/",
+              "reddit.com/r/startups/",
+              "reddit.com/r/Entrepreneur/",
+              "reddit.com/r/indiehackers/",
+            ]
+          : ["reddit.com"]
         : ["linkedin.com/posts/", "linkedin.com/feed/update/"],
-      numResults: limit,
+      numResults: 10,
       contents: { text: { maxCharacters } },
     }),
   });
   if (!Array.isArray(result?.results))
     throw new Error(`Invalid Exa response for ${platform}.`);
   const posts: Post[] = [];
-  for (const row of result.results.slice(0, limit)) {
+  for (const row of result.results.slice(0, 10)) {
     if (typeof row?.url !== "string") continue;
     const source_url = exaPostUrl(platform, row.url);
     if (!source_url) continue;
@@ -181,7 +197,12 @@ export async function searchExa(platform: Post["platform"], query: string): Prom
     const text = typeof row.text === "string" ? row.text.trim() : "";
     const body = title && !text.startsWith(title) ? (title + "\n" + text).trim() : text;
     if (body && body !== "[removed]" && body !== "[deleted]")
-      posts.push({ platform, source_url, body: body.slice(0, maxCharacters) });
+      posts.push({
+        platform,
+        source_url,
+        body: body.slice(0, maxCharacters),
+        ...(Date.parse(row.publishedDate) && { published: Date.parse(row.publishedDate) }),
+      });
   }
   return posts;
 }
@@ -209,4 +230,16 @@ export async function postReddit(sourceUrl: string, body: string): Promise<strin
   )
     throw new Error("Reddit did not confirm posting. Check the thread before sharing.");
   return name;
+}
+
+export function candidates(posts: Post[]) {
+  const asks = (p: Post) =>
+    Number(/\?|looking for|struggling|any recommendations|need help/i.test(p.body));
+  const sorted = posts.sort(
+    (a, b) => asks(b) - asks(a) || (b.published || 0) - (a.published || 0),
+  );
+  const unique = new Map<string, Post>();
+  for (const post of sorted)
+    if (!unique.has(post.source_url)) unique.set(post.source_url, post);
+  return [...unique.values()].slice(0, 30);
 }

@@ -28,14 +28,21 @@ test("AI selection, keyword fallback, score validation and safe drafting", async
   delete process.env.GEMINI_API_KEY;
   delete process.env.OPENAI_API_KEY;
   const fallback = await queries(product);
-  assert.deepEqual(fallback, ["track invoices freelancers", "looking for invoice tracker"]);
+  assert.equal(fallback.length, 3);
+  assert.match(fallback[0], /Late payments/);
+  assert.match(fallback[1], /invoice tracker.*recommendations/);
+  assert.match(fallback[2], /Freelancers struggling/);
   await assert.rejects(score(product, [post]), /GEMINI_API_KEY/);
   await assert.rejects(draft(product, post), /OPENAI_API_KEY/);
   assert.equal(call.mock.callCount(), 0);
 
   process.env.GEMINI_API_KEY = "test-gemini";
   process.env.OPENAI_API_KEY = "test-openai";
-  const phrases = ["invoice apps", "how do you track payments"];
+  const phrases = [
+    "How do I track invoices?",
+    "Any app recommendations?",
+    "Late payments, what worked for you?",
+  ];
   call.mock.mockImplementationOnce(async () => result({ queries: phrases }));
   assert.deepEqual(await queries(product), phrases);
   call.mock.mockImplementationOnce(async () => result({ scores: [49, 50] }));

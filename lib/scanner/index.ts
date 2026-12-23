@@ -15,6 +15,7 @@ export type Product = {
 export type Post = {
   platform: "Reddit" | "LinkedIn";
   source_url: string;
+  published?: number;
   body: string;
 };
 

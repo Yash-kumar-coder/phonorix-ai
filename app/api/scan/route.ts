@@ -55,7 +55,7 @@ async function run(user: string | null) {
     if (user) return message(summary, status);
     processed++;
     // ponytail: process oldest first within one invocation. Use a queue when a daily batch no longer fits.
-  } while (Date.now() - start < 160000);
+  } while (Date.now() - start < 90000);
   if (user)
     return message(
       "Save a product with an active platform and wait 10 minutes between scans.",

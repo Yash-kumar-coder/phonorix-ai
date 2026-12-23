@@ -1,11 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Product, Post } from "./index";
 import { queries, score, draft, InvalidOutput } from "./ai";
-import { exaKey, redditOAuth, searchExa, searchReddit, RateLimit } from "./sources";
+import {
+  candidates,
+  exaKey,
+  redditOAuth,
+  searchExa,
+  searchReddit,
+  RateLimit,
+} from "./sources";
 import { aiProvider, aiMissing } from "./server";
 
 async function reddit(db: SupabaseClient, query: string) {
-  if (!redditOAuth() && exaKey()) return searchReddit(query);
   const slot = (seconds: number, backoff = false) =>
     db.rpc("reddit_slot", { p_seconds: seconds, p_backoff: backoff }).throwOnError();
   const seconds = redditOAuth() ? 2 : 10;
@@ -23,13 +29,23 @@ async function reddit(db: SupabaseClient, query: string) {
 
 export async function scan(db: SupabaseClient, product: Product) {
   const { user_id, platforms } = product;
-  const [keywords, phrase] = await queries(product);
+  const phrases = await queries(product);
   const searches = [];
-  if (platforms.includes("Reddit")) searches.push(reddit(db, keywords));
-  if (platforms.includes("LinkedIn")) searches.push(searchExa("LinkedIn", phrase));
+  const founders = /founder|startup|saas|entrepreneur|indie hacker|first customers/i.test(
+    [product.description, product.audience, product.problem, product.keywords].join(" "),
+  );
+  for (const [i, phrase] of phrases.entries()) {
+    if (platforms.includes("Reddit")) {
+      if (exaKey() && !redditOAuth())
+        searches.push(searchExa("Reddit", phrase, founders && i === 2, i === 0));
+      else if (i === 0) searches.push(reddit(db, phrases.map((q) => `(${q})`).join(" OR ")));
+    }
+    if (platforms.includes("LinkedIn"))
+      searches.push(searchExa("LinkedIn", phrase, false, i !== 2));
+  }
 
   const notes = new Set<string>();
-  const posts = new Map<string, Post>();
+  const results: Post[] = [];
   for (const result of await Promise.allSettled(searches)) {
     if (result.status === "rejected") {
       notes.add(
@@ -38,11 +54,12 @@ export async function scan(db: SupabaseClient, product: Product) {
           : "Search unavailable. Check provider access.",
       );
     } else {
-      for (const post of result.value) posts.set(post.source_url, post);
+      results.push(...result.value);
     }
   }
 
-  const found = [...posts.values()];
+  const found = candidates(results);
+  const posts = new Set(found.map((post) => post.source_url));
   const report = [`Found ${posts.size} unique posts.`];
   for (const name of platforms) {
     const label =
@@ -58,7 +75,9 @@ export async function scan(db: SupabaseClient, product: Product) {
   let current: Row[] = [];
   if (posts.size) {
     const rows = found.map((post) => ({
-      ...post,
+      platform: post.platform,
+      source_url: post.source_url,
+      body: post.body,
       user_id,
       rule_note:
         post.platform === "Reddit"
@@ -77,7 +96,10 @@ export async function scan(db: SupabaseClient, product: Product) {
   }
 
   // Prioritize this scan, then fill the rest of the batch with interrupted work.
-  const pending = current.filter((row) => row.intent_score === null);
+  const byUrl = new Map(current.map((row) => [row.source_url, row]));
+  const pending = found
+    .map((post) => byUrl.get(post.source_url))
+    .filter((row): row is Row => row?.intent_score === null);
   const previous = current.length - pending.length;
   if (previous) report.push(`Previously scored: ${previous}.`);
   const ai = aiProvider();
@@ -85,17 +107,17 @@ export async function scan(db: SupabaseClient, product: Product) {
   let drafts = 0;
   if (!ai) notes.add(aiMissing);
   else {
-    if (pending.length < 16) {
+    if (pending.length < 30) {
       const { data: unfinished } = await opportunities()
         .in("platform", platforms)
         .is("intent_score", null)
         .order("created_at")
         .order("id")
-        .limit(16)
+        .limit(30)
         .throwOnError();
       const retry = unfinished
         .filter((row) => !posts.has(row.source_url))
-        .slice(0, 16 - pending.length);
+        .slice(0, 30 - pending.length);
       if (retry.length) report.push(`Retried from earlier scans: ${retry.length}.`);
       pending.push(...retry);
     }
