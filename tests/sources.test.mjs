@@ -98,7 +98,7 @@ test("Exa Reddit search requires a key and only returns canonical thread URLs", 
     },
     { url: "https://reddit.com/r/saas/comments/3fc4/help/", text: "Any apps?" },
     { url: "https://reddit.com.evil/r/saas/comments/evil/", text: "Wrong domain" },
-    { url: "http://reddit.com/r/saas/comments/bad/", text: "Insecure" },
+    { url: "ftp://reddit.com/r/saas/comments/bad/", text: "Insecure" },
     { url: "https://www.reddit.com/r/saas/", title: "Not a post" },
     { url: "https://reddit.com/r/saas/comments/empty/", text: "   " },
   ];
@@ -124,7 +124,13 @@ test("Exa Reddit search requires a key and only returns canonical thread URLs", 
   ]);
   const [endpoint, init] = call.mock.calls[0].arguments;
   assert.equal(endpoint, "https://api.exa.ai/search");
-  assert.deepEqual(JSON.parse(init.body).includeDomains, ["reddit.com", "www.reddit.com"]);
+  assert.deepEqual(JSON.parse(init.body).includeDomains, [
+    "reddit.com",
+    "www.reddit.com",
+    "old.reddit.com",
+    "np.reddit.com",
+    "redd.it",
+  ]);
 });
 
 test("Reddit uses Exa directly without credentials and after OAuth 403, never after a 429", async (t) => {
@@ -252,4 +258,29 @@ test("Reddit metadata fallback filters unrelated sites and preserves threads aga
   ]);
   assert.equal(pool.length, 30);
   assert.ok(pool.includes(threads[0]));
+});
+
+test("Reddit thread aliases normalize to HTTPS and deduplicate by post ID", async (t) => {
+  process.env.EXA_API_KEY = "mock";
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      results: [
+        { url: "http://old.reddit.com/r/SaaS/comments/aaa/title/x", title: "Help?" },
+        { url: "https://np.reddit.com/r/test/comments/bbb/", highlights: ["Any ideas?"] },
+        { url: "https://www.reddit.com/comments/ccc/title", text: "How?" },
+        { url: "https://redd.it/aaa", title: "Help?" },
+        { url: "https://old.reddit.com.evil.test/comments/abc", title: "wrong" },
+      ],
+    }),
+  );
+  const posts = await searchExa("Reddit", "help");
+  assert.equal(posts.length, 4);
+  assert.deepEqual(
+    candidates(posts).map((p) => p.source_url),
+    [
+      "https://www.reddit.com/r/SaaS/comments/aaa/",
+      "https://www.reddit.com/r/test/comments/bbb/",
+      "https://www.reddit.com/comments/ccc/",
+    ],
+  );
 });

@@ -4,7 +4,7 @@ import type { Product, Post } from "./index";
 export class InvalidOutput extends Error {}
 
 // Omit IDs and source links. Strip common contact and credential patterns from free text.
-function clean(text: string) {
+export function clean(text: string) {
   return text
     .replace(/https?:\/\/\S+|www\.\S+|(?<!\S)\S+@\S+|\b(?:sk-|AIza|sb_secret_)\S+/gi, "")
     .trim();
@@ -50,7 +50,7 @@ async function ask<T>(
   instruction: string,
   schema: z.ZodType<T>,
   strong = false,
-  scoringModel?: string,
+  requestedModel?: string,
 ): Promise<T> {
   const gemini = process.env.GEMINI_API_KEY?.trim();
   const key = gemini || process.env.OPENAI_API_KEY?.trim();
@@ -60,7 +60,7 @@ async function ask<T>(
     ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     : "https://api.openai.com/v1/chat/completions";
   const model =
-    scoringModel ??
+    requestedModel ??
     (gemini
       ? strong
         ? "gemini-3.8-flash"
@@ -160,38 +160,61 @@ export async function score(
   if (!posts.length) return [];
   if (!models.length)
     throw new Error("No supported Gemini scoring model listed for this key.");
-  const attempts = [models[0], ...models];
+  return withBackoff("Scoring", [models[0], ...models], async (model) => {
+    const { scores } = await ask(
+      product,
+      posts,
+      "Evaluate the original author of each post independently. Ignore navigation and comments. Return one buying intent integer (0–100) per post in input order. Score unrelated content, promotions and general discussions below 50. A specific matching problem with a request for help or recommendations merits at least 50. Score clear comparison or buying requests 80–100. Do not assume a need solely from shared keywords.",
+      z.object({ scores: z.array(z.int().min(0).max(100)).length(posts.length) }),
+      false,
+      model,
+    );
+    used?.add(model);
+    return scores;
+  });
+}
+
+async function withBackoff<T>(
+  task: string,
+  attempts: string[],
+  run: (model: string) => Promise<T>,
+): Promise<T> {
   const failures = new Set<string>();
   for (const [index, model] of attempts.entries()) {
     if (index) await new Promise((resolve) => setTimeout(resolve, 400 * index));
     try {
-      const { scores } = await ask(
-        product,
-        posts,
-        "Evaluate the original author of each post independently. Ignore navigation and comments. Return one buying intent integer (0–100) per post in input order. Score unrelated content, promotions and general discussions below 50. A specific matching problem with a request for help or recommendations merits at least 50. Score clear comparison or buying requests 80–100. Do not assume a need solely from shared keywords.",
-        z.object({ scores: z.array(z.int().min(0).max(100)).length(posts.length) }),
-        false,
-        model,
-      );
-      used?.add(model);
-      return scores;
+      return await run(model);
     } catch (error) {
       if (!(error instanceof Unavailable)) throw error;
       failures.add(error.message);
     }
   }
-  throw new Error("Scoring unavailable. " + [...failures].join(", ") + ".");
+  throw new Error(task + " unavailable. " + [...failures].join(", ") + ".");
 }
 
-export async function draft(product: Product, post: Post): Promise<string> {
-  const { reply } = await ask(
-    product,
-    [post],
-    "Write a short, conversational reply in the author's language. Address their specific question with practical advice. No pitch, brand mention, DM request, fabricated experience or unsupported claims. Use plain text.",
-    z.object({ reply: z.string().trim().min(1).max(1500) }),
-    true,
-  );
-  if (clean(reply) !== reply)
-    throw new InvalidOutput("Draft contained a link or contact details. Retry later.");
-  return reply;
+export async function draft(
+  product: Product,
+  post: Post,
+  models = preferred,
+  used?: Set<string>,
+): Promise<string> {
+  const gemini = process.env.GEMINI_API_KEY?.trim();
+  const attempts = gemini ? [...models].reverse() : ["gpt-6.2-sol"];
+  if (!attempts.length)
+    throw new Error("No supported Gemini drafting model listed for this key.");
+  if (gemini) attempts.push(attempts[attempts.length - 1]);
+  return withBackoff("Drafting", attempts, async (model) => {
+    const { reply } = await ask(
+      product,
+      [post],
+      "Write a short, conversational reply in the author's language. Address their specific question with practical advice. No pitch, brand mention, DM request, fabricated experience or unsupported claims. Use plain text.",
+      z.object({ reply: z.string().trim().min(1).max(1500) }),
+      true,
+      model,
+    );
+    if (clean(reply) !== reply)
+      throw new InvalidOutput("Draft contained a link or contact details. Retry later.");
+    used?.add(model);
+    return reply;
+  });
 }

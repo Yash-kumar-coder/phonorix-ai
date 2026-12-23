@@ -93,3 +93,28 @@ test("Gemini catalog, retry and fallback after 503", async (t) => {
   calls.mock.mockImplementation(async () => new Response("", { status: 503 }));
   await assert.rejects(score(product, [post]), /Scoring unavailable.*503/);
 });
+
+test("draft retries Flash-Lite after Flash overload, isolating persistent failures", async (t) => {
+  process.env.GEMINI_API_KEY = "mock";
+  const attempts = [];
+  t.mock.method(globalThis, "fetch", async (_, init) => {
+    const req = JSON.parse(init.body);
+    const body = JSON.parse(req.messages[1].content).posts[0].body;
+    if (body === "bad") return new Response("", { status: 503 });
+    attempts.push(req.model);
+    return attempts.length < 3
+      ? new Response("", { status: 503 })
+      : result({ reply: "Try setting a reminder." });
+  });
+  const outcomes = await Promise.allSettled([
+    draft(product, { ...post, body: "bad" }),
+    draft(product, post),
+  ]);
+  assert.equal(outcomes[0].status, "rejected");
+  assert.equal(outcomes[1].value, "Try setting a reminder.");
+  assert.deepEqual(attempts, [
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash-lite",
+  ]);
+});

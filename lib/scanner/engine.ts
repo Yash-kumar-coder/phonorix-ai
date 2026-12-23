@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Product, Post } from "./index";
-import { queries, score, draft, scoringModels } from "./ai";
+import { clean, queries, score, draft, scoringModels } from "./ai";
 import {
   candidates,
   exaKey,
@@ -42,7 +42,14 @@ export async function scan(db: SupabaseClient, product: Product) {
     if (platforms.includes("Reddit")) {
       if (exaKey() && !redditOAuth())
         searches.push(
-          searchExa("Reddit", phrase, founders && i === 2, i === 0, false, countReddit),
+          searchExa(
+            "Reddit",
+            i === 1 ? clean(product.keywords).split(",")[0].trim() || phrase : phrase,
+            founders && i === 2,
+            false,
+            false,
+            countReddit,
+          ),
         );
       else if (i === 0) searches.push(reddit(db, phrases.map((q) => `(${q})`).join(" OR ")));
     }
@@ -131,7 +138,7 @@ export async function scan(db: SupabaseClient, product: Product) {
     ).data;
   }
 
-  // Reserve one batch for interrupted work even when this scan fills all 30 slots.
+  // Reserve two batches for interrupted work even when this scan fills all 30 slots.
   const byUrl = new Map(current.map((row) => [row.source_url, row]));
   const pending = found
     .map((post) => byUrl.get(post.source_url))
@@ -153,7 +160,7 @@ export async function scan(db: SupabaseClient, product: Product) {
         .throwOnError();
       const retry = unfinished
         .filter((row) => !posts.has(row.source_url))
-        .slice(0, Math.max(6, 30 - pending.length));
+        .slice(0, Math.max(12, 30 - pending.length));
       if (retry.length) report.push(`Retried from earlier scans: ${retry.length}.`);
       const deferred = Math.max(0, pending.length + retry.length - 30);
       if (deferred) report.push(`Queued for later: ${deferred}.`);
@@ -162,6 +169,7 @@ export async function scan(db: SupabaseClient, product: Product) {
     }
     const models = pending.length ? await scoringModels() : [];
     const used = new Set<string>();
+    const draftedWith = new Set<string>();
     const deadline = Date.now() + 120000;
     for (let start = 0; start < pending.length && Date.now() < deadline; start += 6) {
       const batch = pending.slice(start, start + 6);
@@ -183,7 +191,8 @@ export async function scan(db: SupabaseClient, product: Product) {
         const results = await Promise.allSettled(
           batch.slice(i, i + 2).map(async (post, j) => {
             const intent = values[i + j];
-            const reply = intent >= 50 ? await draft(product, post) : null;
+            const reply =
+              intent >= 50 ? await draft(product, post, models, draftedWith) : null;
             await db
               .rpc("score_opportunity", {
                 p_user: user_id,
@@ -207,6 +216,7 @@ export async function scan(db: SupabaseClient, product: Product) {
     }
     if (scores.length)
       report.push(`Scored by ${ai}: ${scores.length}. Models: ${[...used].join(", ")}.`);
+    if (draftedWith.size) report.push(`Drafted with ${[...draftedWith].join(", ")}.`);
     if (Date.now() >= deadline)
       notes.add("Time limit reached. Unfinished posts remain queued.");
   }

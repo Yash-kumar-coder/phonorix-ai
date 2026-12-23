@@ -66,11 +66,12 @@ function redditHeaders(authorization?: string) {
   };
 }
 
-const redditPost = /^https:\/\/www\.reddit\.com\/r\/\w+\/comments\/([a-z0-9]+)\/$/i;
+const redditPost = /^https:\/\/www\.reddit\.com\/(?:r\/\w+\/)?comments\/([a-z0-9]+)\/$/i;
 
 function redditUrl(path: string) {
-  const match = path.match(/^\/r\/(\w+)\/comments\/([a-z0-9]+)(?:\/|$)/i);
-  if (match) return `https://www.reddit.com/r/${match[1]}/comments/${match[2]}/`;
+  const match = path.match(/^\/(?:r\/(\w+)\/)?comments\/([a-z0-9]+)(?:\/|\.|$)/i);
+  if (match)
+    return `https://www.reddit.com/${match[1] ? "r/" + match[1] + "/" : ""}comments/${match[2]}/`;
 }
 
 export async function searchReddit(query: string): Promise<Post[]> {
@@ -150,8 +151,12 @@ async function redditListing(query: string): Promise<Post[]> {
 
 function exaPostUrl(platform: Post["platform"], raw: string) {
   const url = URL.parse(raw);
-  if (!url || url.protocol !== "https:" || url.username || url.password) return;
+  if (!url || url.username || url.password) return;
+  if (url.protocol !== "https:" && !(platform === "Reddit" && url.protocol === "http:"))
+    return;
   if (platform === "Reddit") {
+    if (url.host === "redd.it" && /^\/[a-z0-9]+\/?$/i.test(url.pathname))
+      return redditUrl("/comments" + url.pathname);
     if (/^(?:(?:www|old|new|np|m)\.)?reddit\.com$/i.test(url.host))
       return redditUrl(url.pathname);
     return;
@@ -192,7 +197,7 @@ export async function searchExa(
                 "reddit.com/r/Entrepreneur/",
                 "reddit.com/r/indiehackers/",
               ]
-            : ["reddit.com", "www.reddit.com"]
+            : ["reddit.com", "www.reddit.com", "old.reddit.com", "np.reddit.com", "redd.it"]
           : ["linkedin.com/posts/", "linkedin.com/feed/update/"],
       numResults: 10,
       contents: metadataOnly ? undefined : { text: { maxCharacters } },
@@ -207,7 +212,14 @@ export async function searchExa(
     const source_url = exaPostUrl(platform, row.url);
     if (!source_url) continue;
     const title = typeof row.title === "string" ? row.title.trim() : "";
-    const text = typeof row.text === "string" ? row.text.trim() : "";
+    const text =
+      (typeof row.text === "string" && row.text.trim()) ||
+      (Array.isArray(row.highlights)
+        ? row.highlights
+            .filter((v: unknown) => typeof v === "string")
+            .join(" ")
+            .trim()
+        : "");
     const body = title && !text.startsWith(title) ? (title + "\n" + text).trim() : text;
     if (body && body !== "[removed]" && body !== "[deleted]")
       posts.push({
@@ -252,8 +264,10 @@ export function candidates(posts: Post[]) {
     (a, b) => asks(b) - asks(a) || (b.published || 0) - (a.published || 0),
   );
   const unique = new Map<string, Post>();
-  for (const post of sorted)
-    if (!unique.has(post.source_url)) unique.set(post.source_url, post);
+  for (const post of sorted) {
+    const key = post.source_url.match(redditPost)?.[1]?.toLowerCase() ?? post.source_url;
+    if (!unique.has(key)) unique.set(key, post);
+  }
   const rows = [...unique.values()];
   // Keep up to ten results from either source when the other dominates recency.
   const reserved = new Set(
