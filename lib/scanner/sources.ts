@@ -5,6 +5,16 @@ const maxCharacters = 1800;
 
 export class Rejected extends Error {}
 
+class Forbidden extends Rejected {}
+
+export function exaKey() {
+  return process.env.EXA_API_KEY?.trim();
+}
+
+export function redditOAuth() {
+  return !!(process.env.REDDIT_CLIENT_ID?.trim() && process.env.REDDIT_CLIENT_SECRET?.trim());
+}
+
 export class RateLimit extends Rejected {
   retrySeconds: number;
   constructor(provider: string, headers: Headers) {
@@ -26,7 +36,8 @@ async function request(provider: string, url: string, options: RequestInit) {
     throw new Error(`${provider} unreachable. Check the connection or try later.`);
   });
   if (response.status === 429) throw new RateLimit(provider, response.headers);
-  if ([400, 401, 403, 404].includes(response.status))
+  if (response.status === 403) throw new Forbidden(`${provider} returned 403. Access denied.`);
+  if ([400, 401, 404].includes(response.status))
     throw new Rejected(
       `${provider} returned ${response.status}. Check provider access and credentials.`,
     );
@@ -49,8 +60,24 @@ function redditHeaders(authorization?: string) {
 
 const redditPost = /^https:\/\/www\.reddit\.com\/r\/\w+\/comments\/([a-z0-9]+)\/$/i;
 
+function redditUrl(path: string) {
+  const match = path.match(/^\/r\/(\w+)\/comments\/([a-z0-9]+)(?:\/|$)/i);
+  if (match) return `https://www.reddit.com/r/${match[1]}/comments/${match[2]}/`;
+}
+
 export async function searchReddit(query: string): Promise<Post[]> {
-  const { REDDIT_CLIENT_ID: id, REDDIT_CLIENT_SECRET: secret } = process.env;
+  if (!redditOAuth() && exaKey()) return searchExa("Reddit", query);
+  try {
+    return await redditListing(query);
+  } catch (error) {
+    if (!(error instanceof Forbidden) || !exaKey()) throw error;
+    return searchExa("Reddit", query);
+  }
+}
+
+async function redditListing(query: string): Promise<Post[]> {
+  const id = process.env.REDDIT_CLIENT_ID?.trim();
+  const secret = process.env.REDDIT_CLIENT_SECRET?.trim();
   let endpoint = "https://www.reddit.com/search.json";
   let auth;
   if (id && secret) {
@@ -100,50 +127,61 @@ export async function searchReddit(query: string): Promise<Post[]> {
       typeof p.permalink !== "string"
     )
       continue;
-    const path = p.permalink.match(/^\/r\/\w+\/comments\/[a-z0-9]+\//i)?.[0];
+    const path = redditUrl(p.permalink);
     if (!path) continue;
     const body = [p.title, typeof p.selftext === "string" ? p.selftext : ""].join("\n").trim();
     posts.push({
       platform: "Reddit",
-      source_url: "https://www.reddit.com" + path,
+      source_url: path,
       body: body.slice(0, maxCharacters),
     });
   }
   return posts;
 }
 
-export async function searchLinkedIn(query: string): Promise<Post[]> {
-  const key = process.env.EXA_API_KEY;
-  if (!key) throw new Error("LinkedIn search requires EXA_API_KEY.");
-  const result = await request("Exa", "https://api.exa.ai/search", {
+function exaPostUrl(platform: Post["platform"], raw: string) {
+  const url = URL.parse(raw);
+  if (!url || url.protocol !== "https:" || url.username || url.password) return;
+  if (platform === "Reddit") {
+    if (/^(?:(?:www|old|new|np|m)\.)?reddit\.com$/i.test(url.host))
+      return redditUrl(url.pathname);
+    return;
+  }
+  if (!/^(?:[a-z]+\.)?linkedin\.com$/i.test(url.host)) return;
+  const match =
+    url.pathname.match(/^\/posts\/[^/]*[-_](activity|ugcPost|share)-(\d+)(?:-[\w-]+)?\/?$/) ??
+    url.pathname.match(/^\/feed\/update\/urn:li:(activity|ugcPost|share):(\d+)\/?$/);
+  if (match) return `https://www.linkedin.com/feed/update/urn:li:${match[1]}:${match[2]}/`;
+}
+
+export async function searchExa(platform: Post["platform"], query: string): Promise<Post[]> {
+  const key = exaKey();
+  if (!key) throw new Error(`${platform} search requires EXA_API_KEY.`);
+  const reddit = platform === "Reddit";
+  const result = await request(`${platform} search via Exa`, "https://api.exa.ai/search", {
     method: "POST",
     headers: { "x-api-key": key, "Content-Type": "application/json" },
     body: JSON.stringify({
-      query,
-      includeDomains: ["linkedin.com/posts/", "linkedin.com/feed/update/"],
+      query: reddit ? `Can anyone recommend a solution for ${query}?` : query,
+      includeDomains: reddit
+        ? ["reddit.com/r/"]
+        : ["linkedin.com/posts/", "linkedin.com/feed/update/"],
       numResults: limit,
       contents: { text: { maxCharacters } },
     }),
   });
-  if (!Array.isArray(result?.results)) throw new Error("Invalid Exa search response.");
+  if (!Array.isArray(result?.results))
+    throw new Error(`Invalid Exa response for ${platform}.`);
   const posts: Post[] = [];
   for (const row of result.results.slice(0, limit)) {
-    if (typeof row?.url !== "string" || typeof row.text !== "string" || !row.text.trim())
-      continue;
-    const url = URL.parse(row.url);
-    if (!url || url.protocol !== "https:" || !/^(?:[a-z]+\.)?linkedin\.com$/i.test(url.host))
-      continue;
-    const match =
-      url.pathname.match(
-        /^\/posts\/[^/]*[-_](activity|ugcPost|share)-(\d+)(?:-[\w-]+)?\/?$/,
-      ) ?? url.pathname.match(/^\/feed\/update\/urn:li:(activity|ugcPost|share):(\d+)\/?$/);
-    if (!match) continue;
-    const urn = match[1] + ":" + match[2];
-    posts.push({
-      platform: "LinkedIn",
-      source_url: "https://www.linkedin.com/feed/update/urn:li:" + urn + "/",
-      body: row.text.trim().slice(0, maxCharacters),
-    });
+    if (typeof row?.url !== "string") continue;
+    const source_url = exaPostUrl(platform, row.url);
+    if (!source_url) continue;
+    const title = typeof row.title === "string" ? row.title.trim() : "";
+    const text = typeof row.text === "string" ? row.text.trim() : "";
+    const body = title && !text.startsWith(title) ? (title + "\n" + text).trim() : text;
+    if (body && body !== "[removed]" && body !== "[deleted]")
+      posts.push({ platform, source_url, body: body.slice(0, maxCharacters) });
   }
   return posts;
 }

@@ -111,7 +111,7 @@ export async function score(product: Product, posts: Post[]): Promise<number[]> 
   const { scores } = await ask(
     product,
     posts,
-    "Score buying intent for this product from 0 to 100. Return one integer per post in input order. Under 50 for unrelated posts, promotions and general discussion. 50+ only for an explicit matching need. 80+ for a clear request to compare or buy now.",
+    "Evaluate the original author of each post independently. Ignore navigation and comments. Return one buying intent integer (0–100) per post in input order. Score unrelated content, promotions and general discussions below 50. A specific matching problem with a request for help or recommendations merits at least 50. Score clear comparison or buying requests 80–100. Do not assume a need solely from shared keywords.",
     z.object({ scores: z.array(z.int().min(0).max(100)).length(posts.length) }),
   );
   return scores;

@@ -1,17 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { postReddit, RateLimit, searchLinkedIn, searchReddit } from "../lib/scanner/sources.ts";
+import { postReddit, RateLimit, searchExa, searchReddit } from "../lib/scanner/sources.ts";
 
 test("Reddit public and OAuth search, provider throttling and explicit posting", async (t) => {
+  delete process.env.EXA_API_KEY;
   delete process.env.REDDIT_CLIENT_ID;
   delete process.env.REDDIT_CLIENT_SECRET;
   delete process.env.REDDIT_USER_TOKEN;
   const post = { title: "Best tool?", permalink: "/r/tools/comments/ab12/tools/" };
   const listing = Response.json({
     data: {
-      children: [post, { ...post, locked: true }, { ...post, permalink: "//evil.example" }].map(
-        (data) => ({ kind: "t3", data }),
-      ),
+      children: [
+        post,
+        { ...post, locked: true },
+        { ...post, permalink: "//evil.example" },
+      ].map((data) => ({ kind: "t3", data })),
     },
   });
   const requests = t.mock.method(globalThis, "fetch", async () => listing.clone());
@@ -34,7 +37,9 @@ test("Reddit public and OAuth search, provider throttling and explicit posting",
 
   process.env.REDDIT_CLIENT_ID = "test-id";
   process.env.REDDIT_CLIENT_SECRET = "test-secret";
-  requests.mock.mockImplementationOnce(async () => Response.json({ access_token: "app-only" }));
+  requests.mock.mockImplementationOnce(async () =>
+    Response.json({ access_token: "app-only" }),
+  );
   assert.deepEqual(await searchReddit("test"), [result]);
   const [endpoint, search] = requests.mock.calls.at(-1).arguments;
   assert.equal(new URL(endpoint).hostname, "oauth.reddit.com");
@@ -59,7 +64,7 @@ test("Reddit public and OAuth search, provider throttling and explicit posting",
 });
 
 test("Exa only returns public LinkedIn post URLs without tracking", async (t) => {
-  process.env.EXA_API_KEY = "test-key";
+  process.env.EXA_API_KEY = " test-key ";
   const call = t.mock.method(globalThis, "fetch", async () =>
     Response.json({
       results: [
@@ -69,7 +74,7 @@ test("Exa only returns public LinkedIn post URLs without tracking", async (t) =>
       ].map((url) => ({ url, text: "Any tools?" })),
     }),
   );
-  assert.deepEqual(await searchLinkedIn("tools"), [
+  assert.deepEqual(await searchExa("LinkedIn", "tools"), [
     {
       platform: "LinkedIn",
       body: "Any tools?",
@@ -77,4 +82,64 @@ test("Exa only returns public LinkedIn post URLs without tracking", async (t) =>
     },
   ]);
   assert.equal(call.mock.calls[0].arguments[1].headers["x-api-key"], "test-key");
+});
+
+test("Exa Reddit search requires a key and only returns canonical thread URLs", async (t) => {
+  const results = [
+    {
+      url: "https://www.reddit.com/r/tools/comments/ab12/tools/?ref=test",
+      title: "Best tool?",
+    },
+    { url: "https://reddit.com/r/saas/comments/3fc4/help/", text: "Any apps?" },
+    { url: "https://reddit.com.evil/r/saas/comments/evil/", text: "Wrong domain" },
+    { url: "http://reddit.com/r/saas/comments/bad/", text: "Insecure" },
+    { url: "https://www.reddit.com/r/saas/", title: "Not a post" },
+    { url: "https://reddit.com/r/saas/comments/empty/", text: "   " },
+  ];
+  const call = t.mock.method(globalThis, "fetch", async () => Response.json({ results }));
+  delete process.env.EXA_API_KEY;
+  await assert.rejects(searchExa("Reddit", "tools"), /EXA_API_KEY/);
+  process.env.EXA_API_KEY = " ";
+  await assert.rejects(searchExa("LinkedIn", "tools"), /EXA_API_KEY/);
+  assert.equal(call.mock.callCount(), 0);
+
+  process.env.EXA_API_KEY = "test-key";
+  assert.deepEqual(await searchExa("Reddit", "tools"), [
+    {
+      platform: "Reddit",
+      source_url: "https://www.reddit.com/r/tools/comments/ab12/",
+      body: "Best tool?",
+    },
+    {
+      platform: "Reddit",
+      source_url: "https://www.reddit.com/r/saas/comments/3fc4/",
+      body: "Any apps?",
+    },
+  ]);
+  const [endpoint, init] = call.mock.calls[0].arguments;
+  assert.equal(endpoint, "https://api.exa.ai/search");
+  assert.deepEqual(JSON.parse(init.body).includeDomains, ["reddit.com/r/"]);
+});
+
+test("Reddit uses Exa directly without credentials and after OAuth 403, never after a 429", async (t) => {
+  delete process.env.REDDIT_CLIENT_ID;
+  delete process.env.REDDIT_CLIENT_SECRET;
+  process.env.EXA_API_KEY = "exa-mock";
+  const api = t.mock.method(globalThis, "fetch", async () =>
+    Response.json({
+      results: [{ title: "Help?", url: "https://old.reddit.com/r/test/comments/123/help/" }],
+    }),
+  );
+  const direct = await searchReddit("invoices");
+  assert.equal(direct[0].source_url, "https://www.reddit.com/r/test/comments/123/");
+  assert.equal(api.mock.callCount(), 1);
+  assert.equal(api.mock.calls[0].arguments[0], "https://api.exa.ai/search");
+  process.env.REDDIT_CLIENT_ID = "test-id";
+  process.env.REDDIT_CLIENT_SECRET = "test-secret";
+  api.mock.mockImplementationOnce(async () => Response.json({ access_token: "test-token" }));
+  api.mock.mockImplementationOnce(async () => new Response("", { status: 403 }));
+  assert.deepEqual(await searchReddit("invoices"), direct);
+  assert.equal(api.mock.calls.at(-1).arguments[0], "https://api.exa.ai/search");
+  api.mock.mockImplementationOnce(async () => new Response("", { status: 429 }));
+  await assert.rejects(searchReddit("invoices"), RateLimit);
 });

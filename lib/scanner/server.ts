@@ -1,22 +1,21 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
 import { supabaseUrl } from "../auth/config";
+import { exaKey, redditOAuth } from "./sources";
 import { authClient } from "../auth/server";
 
 export const aiMissing =
   "Set GEMINI_API_KEY or OPENAI_API_KEY for scoring and drafts. Keyword scans can still save posts.";
 export const adminMissing = "Set SUPABASE_SECRET_KEY on the server to enable scans.";
-export const hasAI = !!(
-  process.env.GEMINI_API_KEY?.trim() || process.env.OPENAI_API_KEY?.trim()
-);
-export const redditOAuth = !!(
-  process.env.REDDIT_CLIENT_ID && process.env.REDDIT_CLIENT_SECRET
-);
+export function aiProvider() {
+  if (process.env.GEMINI_API_KEY?.trim()) return "Gemini";
+  if (process.env.OPENAI_API_KEY?.trim()) return "OpenAI";
+}
 
 export function canPost(user: string) {
   return !!(
     process.env.SUPABASE_SECRET_KEY &&
-    redditOAuth &&
+    redditOAuth() &&
     process.env.REDDIT_USER_TOKEN &&
     process.env.REDDIT_OWNER_USER_ID === user
   );
@@ -25,15 +24,15 @@ export function canPost(user: string) {
 export function notices() {
   const list = [];
   if (!process.env.SUPABASE_SECRET_KEY) list.push(adminMissing);
-  if (!hasAI) list.push(aiMissing);
-  if (!process.env.EXA_API_KEY) list.push("LinkedIn search needs EXA_API_KEY.");
-  if (!redditOAuth)
+  if (!aiProvider()) list.push(aiMissing);
+  if (!exaKey()) list.push("Set EXA_API_KEY for LinkedIn search and Reddit fallback.");
+  else if (!redditOAuth())
     list.push(
-      "Reddit uses limited public search. For OAuth, set REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET.",
+      "Exa searches public Reddit and LinkedIn posts. Share approved replies manually.",
     );
-  if (!process.env.REDDIT_USER_TOKEN || !process.env.REDDIT_OWNER_USER_ID)
+  if (!redditOAuth() && !exaKey())
     list.push(
-      "Reddit replies are copy-ready. Direct posting needs REDDIT_USER_TOKEN and REDDIT_OWNER_USER_ID.",
+      "Reddit public search is limited. Configure Exa or Reddit OAuth to improve access.",
     );
   if (!process.env.CRON_SECRET) list.push("Scheduled scans need CRON_SECRET.");
   return list;
