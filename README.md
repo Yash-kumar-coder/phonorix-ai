@@ -6,7 +6,7 @@ Use Node 22 or 24. Run `npm ci` and `npm run dev`. Open http://localhost:3000. N
 | --- | --- |
 | `/`, `/demo` | Product overview and interactive demo with an owner-supplied video |
 | `/privacy`, `/terms` | Privacy and terms |
-| `/login`, `/signup`, `/forgot-password` | Validated account form previews |
+| `/login`, `/forgot-password` | Combined account preview and password reset (`/signup` redirects to `/login`) |
 | `/dashboard` | Approval Replies, Activity, Product and Settings |
 | `/auth` | Legacy redirect to login |
 | `/sitemap.xml`, `/robots.txt` | Public discovery and crawl guidance |

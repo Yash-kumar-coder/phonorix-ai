@@ -3,13 +3,9 @@ import Link from "next/link";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
-export default function AccountForm({
-  mode,
-}: {
-  mode: "login" | "signup" | "reset";
-}) {
+export default function AccountForm({ mode }: { mode: "login" | "reset" }) {
   const [message, setMessage] = useState("");
-  const signup = mode === "signup";
+  const [signup, setSignup] = useState(false);
   const reset = mode === "reset";
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -27,6 +23,7 @@ export default function AccountForm({
 
   return (
     <>
+      {!reset && <h2>{signup ? "Create account" : "Log in"}</h2>}
       <p>
         {signup
           ? "New to Phonorix AI? Preview the signup form and continue to the demo dashboard. No account will be created."
@@ -76,6 +73,7 @@ export default function AccountForm({
           </>
         )}
         <form
+          key={signup ? "signup" : "login"}
           className="public-form"
           onSubmit={submit}
           onChange={() => setMessage("")}
@@ -136,18 +134,31 @@ export default function AccountForm({
             </p>
           )}
         </form>
-        {mode === "login" && (
+        {reset ? (
           <p>
-            <Link href="/forgot-password">Forgot password?</Link> ·{" "}
-            <Link href="/signup">Sign up</Link>
+            <Link href="/login">Back to log in</Link>
           </p>
-        )}
-        {mode !== "login" && (
-          <p>
-            <Link href="/login">
-              {signup ? "Already have an account? Log in" : "Back to log in"}
-            </Link>
-          </p>
+        ) : (
+          <>
+            {!signup && (
+              <p>
+                <Link href="/forgot-password">Forgot password?</Link>
+              </p>
+            )}
+            <p>
+              {signup ? "Already have an account?" : "New to Phonorix AI?"}{" "}
+              <button
+                type="button"
+                className="auth-mode"
+                onClick={() => {
+                  setSignup(!signup);
+                  setMessage("");
+                }}
+              >
+                {signup ? "Log in" : "Create account"}
+              </button>
+            </p>
+          </>
         )}
       </div>
       <Link href="/dashboard">Open demo dashboard</Link>

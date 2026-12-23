@@ -5,7 +5,6 @@ import "./header.css";
 const links = [
   ["Home", "/"],
   ["Demo", "/demo"],
-  ["Log in", "/login"],
 ];
 function Logo() {
   return (
@@ -42,7 +41,7 @@ export function Header({ current }: { current?: string }) {
           <summary>Menu</summary>
           <nav aria-label="Mobile navigation">{navigation}</nav>
         </details>
-        <a className="primary-cta" href="/signup">
+        <a className="primary-cta" href="/login">
           Get started
         </a>
       </div>

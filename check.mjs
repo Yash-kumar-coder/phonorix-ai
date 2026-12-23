@@ -25,16 +25,17 @@ try {
   p.on("console", message => {
     if (message.type() === "error" && !message.text().includes("404")) consoleErrors.push(message.text());
   });
-  for (const route of ["/", "/demo/", "/pricing", "/privacy", "/terms", "/login", "/signup", "/forgot-password", "/dashboard/", "/onboarding", "/missing-page"]) {
+  for (const route of ["/", "/demo/", "/pricing", "/privacy", "/terms", "/login", "/forgot-password", "/dashboard/", "/onboarding", "/missing-page"]) {
     const response = await p.goto(route);
     assert.equal(response.status(), ["/missing-page", "/onboarding", "/pricing"].includes(route) ? 404 : 200);
     if (route !== "/dashboard/") {
       assert.equal(await p.locator("footer.site-footer").count(), 1);
+      assert.equal(await p.locator("header a[href='/login']").allTextContents().then(labels => labels.every(label => label.trim() === "Get started")), true);
     }
     for (const cta of await p.getByRole("link", { name: "Get started", exact: true }).all()) {
-      assert.equal(await cta.getAttribute("href"), "/signup");
+      assert.equal(await cta.getAttribute("href"), "/login");
     }
-    if (route === "/login" || route === "/signup") {
+    if (route === "/login") {
       const google = p.getByRole("button", { name: "Continue with Google" });
       assert.equal(await google.evaluate(button => button.nextElementSibling?.textContent), "or");
       assert.equal(await google.evaluate(button => button.nextElementSibling?.nextElementSibling?.tagName), "FORM");
@@ -186,8 +187,7 @@ try {
   assert.equal(await p.locator('link[rel=canonical]').getAttribute("href"), "https://phonorix-ai.vercel.app/demo");
   await p.getByRole("link", { name: "Privacy", exact: true }).click();
   await p.getByRole("heading", { name: "Privacy Policy", exact: true }).waitFor();
-  await p.getByText("Menu", { exact: true }).click();
-  await p.getByRole("link", { name: "Log in", exact: true }).click();
+  await p.getByRole("link", { name: "Get started", exact: true }).click();
   await p.getByRole("heading", { name: "Log in", exact: true }).waitFor();
   await p.locator(".google-button svg").waitFor();
   await click("Continue with Google");
@@ -199,7 +199,12 @@ try {
   await click("Send reset link");
   await p.getByRole("status").getByText(/No email was sent/).waitFor();
   await p.getByRole("link", { name: "Get started", exact: true }).click();
+  await click("Create account");
   await p.getByRole("heading", { name: "Create account", exact: true }).waitFor();
+  assert.equal(new URL(p.url()).pathname, "/login");
+  await click("Log in");
+  await p.getByRole("heading", { name: "Log in", exact: true }).waitFor();
+  await click("Create account");
   await p.locator(".google-button svg").waitFor();
   await click("Continue with Google");
   await p.getByRole("status").getByText(/Google sign-in is unavailable/).waitFor();
