@@ -3,9 +3,12 @@ const form = document.querySelector("form"),
   state = document.querySelector("#state");
 async function send(action, code) {
   toggle.disabled = form.querySelector("button").disabled = true;
+  if (action === "connect")
+    state.textContent = "Checking LinkedIn and connecting…";
   try {
     const result = await chrome.runtime.sendMessage({ action, code });
     if (result.error) {
+      if (action === "status") form.hidden = false;
       state.textContent = result.error;
       return;
     }

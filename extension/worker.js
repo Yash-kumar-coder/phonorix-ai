@@ -49,22 +49,69 @@ function progress(data) {
           data.unit,
   };
 }
+async function linkedInAccount() {
+  const tab = await chrome.tabs
+    .create({
+      active: false,
+      url: "https://www.linkedin.com/feed/",
+    })
+    .catch(() => {
+      throw new Error(
+        "Chrome could not open the LinkedIn feed. Check extension permissions.",
+      );
+    });
+  try {
+    for (let i = 0; i < 24; i++) {
+      await wait(500);
+      const current = await chrome.tabs.get(tab.id);
+      if (current.status !== "complete") continue;
+      if (
+        !current.url ||
+        !current.url.startsWith("https://www.linkedin.com/feed/")
+      )
+        throw new Error(
+          "Sign in to LinkedIn and complete any security checks in this Chrome profile, then retry.",
+        );
+      const account = await inject(tab.id, identity).catch(() => {
+        throw new Error(
+          "Allow Phonorix to access www.linkedin.com in Chrome’s extension settings, then retry.",
+        );
+      });
+      if (account) return account;
+    }
+    throw new Error(
+      "Could not identify your LinkedIn profile. Check that the feed and your personal profile photo are visible.",
+    );
+  } finally {
+    await chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
 async function controls({ action, code }) {
   const { token, note } = await store.get(["token", "note"]);
-  if (action === "connect" && !token) {
-    const [tab] = await chrome.tabs.query({
-      active: true,
-      currentWindow: true,
-    });
-    const account =
-      tab?.url?.startsWith("https://www.linkedin.com/") &&
-      (await inject(tab.id, identity));
-    if (!account)
-      throw new Error(
-        "Open LinkedIn with your personal profile photo visible, then reconnect.",
-      );
+  if (action === "connect") {
+    if (typeof code !== "string" || !/^[a-f0-9]{64}$/.test(code))
+      throw new Error("Use the full code from Settings.");
+    if (token) {
+      // Revoke in Settings invalidates the saved token before the next poll.
+      try {
+        await api(token);
+      } catch (error) {
+        if ((await store.get("token")).token) throw error;
+      }
+      if ((await store.get("token")).token)
+        throw new Error(
+          "This Chrome profile is already paired. Revoke the previous connection in Phonorix Settings first.",
+        );
+    }
+    const account = await linkedInAccount();
     const data = await api(null, { action, code });
-    await store.set({ account, token: data.token, paused: false });
+    if (!/^[a-f0-9]{64}$/.test(data.token))
+      throw new Error("Phonorix returned an invalid pairing response.");
+    await store.set({ account, token: data.token, paused: false }).catch(() => {
+      throw new Error(
+        "Chrome could not save the connection. Revoke it in Settings, then retry.",
+      );
+    });
     return progress(data);
   }
   if (!token) return { connected: false };
@@ -88,7 +135,15 @@ async function controls({ action, code }) {
   };
 }
 chrome.runtime.onMessage.addListener((msg, sender, respond) => {
-  if (sender.url !== chrome.runtime.getURL("popup.html")) return;
+  const dashboard =
+    sender.id === chrome.runtime.id &&
+    sender.frameId === 0 &&
+    sender.origin === "https://phonorix-ai.vercel.app" &&
+    /^https:\/\/phonorix-ai\.vercel\.app\/dashboard\/?(?:[?#].*)?$/.test(
+      sender.url,
+    ) &&
+    msg?.action === "connect";
+  if (!dashboard && sender.url !== chrome.runtime.getURL("popup.html")) return;
   controls(msg).then(respond, (err) => respond({ error: err.message }));
   return true;
 });

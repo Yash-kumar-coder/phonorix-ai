@@ -128,7 +128,54 @@ async function request(path: string, body = {}) {
         : "Could not confirm the scan. Check your connection and reload.",
   };
 }
+const production = "https://phonorix-ai.vercel.app";
+function pairWithChrome(code: string) {
+  return new Promise<string>((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    let ready = false;
+    let timeout = setTimeout(
+      () =>
+        finish(
+          "No response from the extension. Reload it in Chrome and refresh the dashboard.",
+        ),
+      3000,
+    );
+    function finish(error: string) {
+      clearTimeout(timeout);
+      port1.close();
+      resolve(error);
+    }
+    port1.onmessage = ({ data }) => {
+      if (!ready && data === "ready") {
+        ready = true;
+        clearTimeout(timeout);
+        timeout = setTimeout(
+          () =>
+            finish(
+              "Chrome did not finish pairing. Refresh status and check your LinkedIn sign-in.",
+            ),
+          35000,
+        );
+        port1.postMessage(code);
+      } else
+        finish(
+          ready && data?.connected === true
+            ? ""
+            : data?.error || "Chrome could not confirm pairing.",
+        );
+    };
+    window.postMessage("phonorix-pair", production, [port2]);
+  });
+}
 function ExtensionSettings({ banner }: { banner?: () => void }) {
+  const [version, setVersion] = useState("");
+  useEffect(() => {
+    const detect = () =>
+      setVersion(document.documentElement.dataset.phonorixExtension || "");
+    detect();
+    window.addEventListener("phonorix-installed", detect);
+    return () => window.removeEventListener("phonorix-installed", detect);
+  }, []);
   const [connected, setConnected] = useState<boolean>();
   const [copied, setCopied] = useState(false);
   const [pair, setPair] = useState<{ code: string; expiresAt: string }>();
@@ -160,6 +207,7 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
   async function change(
     action:
       | "generate"
+      | "connect"
       | "revoke"
       | "status"
       | "target"
@@ -169,6 +217,15 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
     fields?: FormData,
   ) {
     if (saving.current) return;
+    if (
+      action === "connect" &&
+      (location.origin !== production || window !== window.top)
+    ) {
+      setError(
+        "One-click pairing is only available at phonorix-ai.vercel.app/dashboard.",
+      );
+      return;
+    }
     const replace = action === "generate" && connected === true;
     if ((replace || action === "revoke") && confirm !== action) {
       setConfirm(action);
@@ -181,17 +238,24 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
       setError("");
       setConfirm(undefined);
     }
+    async function refreshConnection() {
+      const result = await browserClient()?.rpc("dashboard_extension", {
+        p_action: action === "connect" ? "status" : action,
+      });
+      if (current !== requestId.current) return;
+      if (!result?.data || result.error) throw new Error();
+      const data = result.data;
+      setConnected(data.connected);
+      setWarm(data.connected ? data : undefined);
+      if (data.connected) setPair(undefined);
+      if (action === "connect" && !data.connected)
+        setError(
+          "Chrome replied, but the account is still disconnected. Refresh status and retry.",
+        );
+    }
     try {
       if (["status", "pause", "resume"].includes(action)) {
-        const result = await browserClient()?.rpc("dashboard_extension", {
-          p_action: action,
-        });
-        if (current !== requestId.current) return;
-        if (!result?.data || result.error) throw new Error();
-        const data = result.data;
-        setConnected(data.connected);
-        setWarm(data.connected ? data : undefined);
-        if (data.connected) setPair(undefined);
+        await refreshConnection();
         return;
       }
       const res = await fetch("/api/extension", {
@@ -199,7 +263,7 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
-          action,
+          action: action === "connect" ? "generate" : action,
           replace,
           ...(fields && {
             unit: fields.get("unit"),
@@ -216,13 +280,20 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
         );
         return;
       }
-      if (action === "generate") {
+      if (action === "generate" || action === "connect") {
         if (
           typeof data?.code !== "string" ||
           !/^[a-f0-9]{64}$/.test(data.code) ||
           !Number.isFinite(Date.parse(data.expiresAt))
         )
           throw new Error();
+        if (action === "connect") {
+          setPair(undefined);
+          const failure = await pairWithChrome(data.code);
+          if (failure) setError(failure);
+          else await refreshConnection();
+          return;
+        }
         setPair(data);
       } else setPair(undefined);
       setConnected(!!data.connected);
@@ -231,11 +302,13 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
     } catch {
       if (current === requestId.current)
         setError(
-          action === "generate"
-            ? "Could not confirm code generation. Check your connection and try again."
-            : action === "status"
-              ? "Could not refresh the extension status. Check your connection and sign-in."
-              : "Could not update the extension. Refresh status and retry.",
+          action === "connect"
+            ? "Could not confirm pairing with Phonorix. Check your connection and refresh status."
+            : action === "generate"
+              ? "Could not confirm code generation. Check your connection and try again."
+              : action === "status"
+                ? "Could not refresh the extension status. Check your connection and sign-in."
+                : "Could not update the extension. Refresh status and retry.",
         );
     } finally {
       if (action !== "status") {
@@ -282,8 +355,8 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
           choose Load unpacked. Select the unzipped folder.
         </li>
         <li>
-          Generate a code here. Open your LinkedIn feed, check the account and
-          paste the code into Phonorix → Connect.
+          Refresh this page, check that you’re signed into your own LinkedIn
+          account in this Chrome profile, then click Connect extension.
         </li>
       </ol>
       <p>
@@ -292,7 +365,9 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
         automation. Use manual sharing where required.
       </p>
       <p role="status">
-        {pending === "generate" ? (
+        {pending === "connect" ? (
+          "Checking LinkedIn and connecting…"
+        ) : pending === "generate" ? (
           "Generating code…"
         ) : pair ? (
           <>
@@ -309,10 +384,23 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
           ) : (
             "Connected"
           )
+        ) : version ? (
+          "Installed · Not connected"
         ) : (
-          "Disconnected"
+          "Not installed"
         )}
+        {version && <small> · v{version}</small>}
       </p>
+      {connected === false && version && (
+        <Button
+          className="mb-3"
+          disabled={busy}
+          aria-busy={pending === "connect"}
+          onClick={() => change("connect")}
+        >
+          {pending === "connect" ? "Connecting…" : "Connect extension"}
+        </Button>
+      )}
       {error && (
         <p role="alert" className="font-semibold">
           {error}
@@ -344,6 +432,12 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
           </Button>
         </div>
       )}
+      {!connected && (
+        <p>
+          Manual fallback · Generate a code and paste it into the Phonorix
+          popup.
+        </p>
+      )}
       {pair && (
         <div className="flex gap-2 mb-3">
           <input
@@ -374,6 +468,7 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
+          variant="outline"
           disabled={busy || !!pair || !!confirm}
           aria-busy={pending === "generate"}
           onClick={() => change("generate")}
