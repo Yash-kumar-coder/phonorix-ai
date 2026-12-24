@@ -92,3 +92,21 @@ Run `node --experimental-strip-types --test tests/*.test.mjs` and `npx eslint ex
 ### Chrome Web Store later
 
 Review LinkedIn permissions and Chrome Web Store policies first. Add store icons, screenshots, support contact and privacy disclosures covering local identity checks, tokens and submitted content. Test the final package, increment the version and zip the contents of extension/ with manifest.json at the root. Register a developer account, upload the ZIP in the developer dashboard, justify each permission, supply review instructions and submit for review. Publish only after approval.
+
+## Extension downloads and engagement
+
+After the extension migration, apply [engagement SQL](supabase/migrations/20261224074505_engagement.sql) once. No new keys are needed. Run tests/engagement.sql only against a disposable migrated test database.
+
+In Dashboard → Settings → Add Extension, download [the ZIP](https://phonorix-ai.vercel.app/phonorix-extension.zip), extract it and load that directory at chrome://extensions. For an existing unpacked installation, replace the files in the same directory and click Reload. Keep the same Chrome profile. The dashboard shows LinkedIn posts confirmed since midnight UTC. The safety cap still uses attempts over a rolling 24 hours. Dashboard pause and resume apply to posting and metrics.
+
+To refresh the download after changing the extension, increment the manifest version, then run this command from the repository root and commit the updated archive with the sources.
+
+```sh
+(cd extension && zip -X ../public/phonorix-extension.zip manifest.json linkedin.js worker.js popup.html popup.js)
+```
+
+Engagement counts source posts with a confirmed reply. Manual shares cannot be verified. The All, Reddit and LinkedIn filters recalculate totals from available numbers only. Source likes include LinkedIn reactions. Each reply has separate reactions and replies. Reddit social counts are unavailable. An em dash means unknown, including hidden or abbreviated counts and views on other people's posts.
+
+When no approved post is waiting, the extension requests a read-only job from POST /api/extension using metrics-next. The server limits checks to one attempt per post per 24 hours and one per user per 15 minutes. A metrics-report requires the paired token and a single-use five-minute ticket. Chrome reads visible counters on the matching LinkedIn post, checks the active profile and requires matching authorship and an analytics link for views. It does not treat impressions as views. Missing counters, layout changes and language differences may prevent measurement. Data is reported by the paired browser.
+
+To track product clicks, save a public product URL, then select Edit → Insert tracked product link, review the destination, save and approve. The link is disabled during LinkedIn warmup. The /r/[id] route resolves only an approved draft containing that exact Phonorix link. The destination is fixed when generated. Counts represent redirect requests, not unique visitors. HEAD requests, recognized previews and prefetches are excluded. Other automated traffic may still count.

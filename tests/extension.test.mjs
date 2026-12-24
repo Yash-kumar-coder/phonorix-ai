@@ -90,7 +90,9 @@ test("worker claims first, reports restriction, closes its tab and stays paused"
   t.after(() => delete globalThis.chrome);
   t.mock.method(globalThis, "fetch", async (_, init) => {
     actions.push(init.body ? JSON.parse(init.body).action : "poll");
-    return Response.json({ job });
+    return Response.json(
+      actions.includes("restricted") ? { job } : { job, paused: false },
+    );
   });
   await import("../extension/worker.js");
   alarm({ name: "poll" });
@@ -98,5 +100,73 @@ test("worker claims first, reports restriction, closes its tab and stays paused"
   assert.equal(state.paused, true);
   alarm({ name: "poll" });
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(actions, ["poll", "claim", "open", "closed", "restricted"]);
+  assert.deepEqual(actions, [
+    "poll",
+    "claim",
+    "open",
+    "closed",
+    "restricted",
+    "poll",
+  ]);
+});
+
+test("metrics are read-only, separate reply counts and suppress third-party views", async (t) => {
+  const job = {
+    url: "https://www.linkedin.com/feed/update/urn:li:activity:42/",
+    text: "A useful reply.",
+  };
+  const photo = {
+    src: "https://media.licdn.com/dms/image/v2/own/profile-displayphoto-shrink_100_100/foo",
+  };
+  const metric = (innerText) => ({
+    innerText,
+    getClientRects: () => [{}],
+    getAttribute: () => null,
+  });
+  const reply = {
+    querySelector: (q) =>
+      q === "img"
+        ? photo
+        : metric(q.includes("reaction") ? "0 likes" : "2 replies"),
+    querySelectorAll: () => [metric(job.text)],
+  };
+  const counts = {
+    querySelector: (q) =>
+      metric(q.includes("reaction") ? "1,234 reactions" : "4 comments"),
+  };
+  let owner = false;
+  const post = {
+    dataset: { urn: "urn:li:activity:42" },
+    querySelectorAll: () => [reply],
+    querySelector: (q) =>
+      q.includes("actor")
+        ? owner
+          ? photo
+          : null
+        : q.includes("social-counts")
+          ? counts
+          : metric("811 views"),
+  };
+  globalThis.document = {
+    body: { innerText: "" },
+    querySelector: (q) => (q.startsWith("header") ? photo : null),
+    querySelectorAll: () => [post],
+  };
+  globalThis.location = new URL(job.url);
+  t.after(() => {
+    delete globalThis.document;
+    delete globalThis.location;
+  });
+  assert.deepEqual(await comment(job, "own", "metrics"), {
+    own: false,
+    likes: 1234,
+    comments: 4,
+    replyLikes: 0,
+    replyComments: 2,
+    views: null,
+  });
+  owner = true;
+  assert.equal((await comment(job, "own", "metrics")).views, 811);
+  document.body.innerText = "Security check";
+  assert.equal(await comment(job, "own", "metrics"), "LinkedIn warning");
 });

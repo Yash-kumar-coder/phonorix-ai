@@ -28,6 +28,14 @@ export type Reply = Post & {
   posted: boolean;
   posting: boolean;
   published_at?: string;
+  clicks?: number | null;
+  engagement?: {
+    likes: number | null;
+    comments: number | null;
+    views: number | null;
+    replyLikes: number | null;
+    replyComments: number | null;
+  } | null;
   linkedin_state?: "queued" | "sending" | "posted" | "failed";
   comment_url?: string;
   delivery_note?: string;

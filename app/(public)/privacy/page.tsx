@@ -37,6 +37,8 @@ export default function Page() {
           reply to Reddit through a configured account. The optional Chrome extension checks the active LinkedIn profile locally and sends only comments marked Approve &amp; post. We store hashed connection credentials, delivery status and available comment links. Revoke access in Settings. The public
           demo never posts.
         </p>
+        <h2>Engagement</h2>
+        <p>While connected and active, Chrome can revisit posts you replied to and report visible post and comment counts. Views are limited to your own posts. Optional tracked links record an aggregate redirect count for each draft and forward visitors to the saved product URL. Pause or revoke Chrome in Settings to stop collection from LinkedIn.</p>
         <h2>Contact</h2>
         <p>Privacy contact email is pending owner confirmation.</p>
       </div>

@@ -68,9 +68,18 @@ async function controls({ action, code }) {
     return progress(data);
   }
   if (!token) return { connected: false };
-  if (action === "pause") await store.set({ paused: true });
+  if (action === "pause")
+    await store.set({ paused: true, pauseRequested: true });
   const data = await api(token, action === "status" ? undefined : { action });
-  if (action === "resume") await store.set({ paused: false, note: "" });
+  if (action === "pause" || action === "resume")
+    await store.remove("pauseRequested");
+  if (
+    action === "resume" ||
+    (action === "status" &&
+      data.paused === false &&
+      !(await store.get("pauseRequested")).pauseRequested)
+  )
+    await store.set({ paused: false, note: "" });
   const { paused } = await store.get("paused");
   return {
     ...progress(data),
@@ -92,6 +101,8 @@ async function deliver(token, account, job) {
       if (current.status === "complete" && current.url) break;
       await wait(500);
     }
+    if (job.ticket)
+      return await inject(tab.id, comment, [job, account, "metrics"]);
     const ready = await inject(tab.id, comment, [job, account, "prepare"]);
     if (ready !== "ready") return ready;
     await wait(1800 + Math.random() * 1800);
@@ -100,7 +111,7 @@ async function deliver(token, account, job) {
     if (
       local.paused ||
       token !== local.token ||
-      remote.paused ||
+      remote.paused !== false ||
       Date.now() - start > 45000
     )
       return "Paused";
@@ -110,7 +121,8 @@ async function deliver(token, account, job) {
   }
 }
 async function tick() {
-  const { token, account, paused, pending } = await store.get(null);
+  const { token, account, paused, pending, pauseRequested } =
+    await store.get(null);
   if (!token) return;
   // A lost receipt may be retried. Never replay a click.
   if (pending) {
@@ -118,17 +130,44 @@ async function tick() {
     await store.remove("pending");
     return;
   }
-  if (paused) return;
+  if (pauseRequested) {
+    await api(token, { action: "pause" });
+    await store.remove("pauseRequested");
+    return;
+  }
   const data = await api(token);
-  const job = data.job;
+  if (data.paused !== false) return;
+  if (paused) await store.set({ paused: false, note: "" });
+  const metrics = !data.job;
+  const job = data.job || (await api(token, { action: "metrics-next" })).job;
+  if (metrics !== Boolean(job?.ticket)) return;
   if (
-    data.paused ||
     !job ||
     !/^https:\/\/www\.linkedin\.com\/feed\/update\/urn:li:(activity|ugcPost|share):\d+\/$/.test(
       job.url,
     )
   )
     return;
+  if (job.ticket) {
+    const report = await deliver(token, account, job).catch(
+      () => "Check LinkedIn",
+    );
+    if (!report || typeof report !== "object") {
+      await store.set({
+        paused: true,
+        note: report || "Check LinkedIn",
+        pending: { action: "pause" },
+      });
+      await api(token, { action: "pause" });
+      await store.remove("pending");
+    } else
+      await api(token, {
+        action: "metrics-report",
+        ticket: job.ticket,
+        report,
+      });
+    return;
+  }
   await api(token, { action: "claim", id: job.id, text: job.text });
   const result = await deliver(token, account, job).catch(
     () => "Delivery unconfirmed",

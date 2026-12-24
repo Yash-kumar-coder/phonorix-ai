@@ -10,6 +10,7 @@ const secret = () => randomBytes(32).toString("hex");
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const key = z.string().regex(/^[a-f0-9]{64}$/);
 const id = z.string().uuid();
+const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable();
 const input = z.discriminatedUnion("action", [
   z.object({
     action: z.enum([
@@ -25,6 +26,21 @@ const input = z.discriminatedUnion("action", [
     action: z.literal("target"),
     unit: z.enum(["days", "comments"]),
     target: z.number().int().min(1).max(365),
+  }),
+  z.object({ action: z.literal("metrics-next") }),
+  z.object({
+    action: z.literal("metrics-report"),
+    ticket: id,
+    report: z
+      .object({
+        likes: count,
+        comments: count,
+        replyLikes: count,
+        replyComments: count,
+        own: z.boolean(),
+        views: count,
+      })
+      .refine((row) => row.own || row.views === null),
   }),
   z.object({ action: z.literal("connect"), code: key }),
   z.object({
@@ -84,6 +100,21 @@ async function handle(request: Request) {
       ?.match(/^Bearer ([a-f0-9]{64})$/)?.[1];
     if (!token) return message("Connect the extension.", 401);
     args.p_hash = hash(token);
+    if (body?.action === "metrics-next" || body?.action === "metrics-report") {
+      const { data, error } = await db.rpc("extension_metrics", {
+        p_hash: args.p_hash,
+        ...(body.action === "metrics-report" && {
+          p_ticket: body.ticket,
+          p_report: body.report,
+        }),
+      });
+      if (error) return message("Metrics unavailable.", 503);
+      if (!data) return message("Connect the extension.", 401);
+      return Response.json(data, {
+        status: data.saved === false ? 409 : 200,
+        headers: { "Cache-Control": "no-store" },
+      });
+    }
     if (body && "id" in body) args.p_id = body.id;
     if (body?.action === "claim") args.p_value = body.text;
     if (body && "reason" in body) args.p_value = body.reason;

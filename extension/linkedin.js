@@ -70,6 +70,63 @@ export async function comment(job, account, phase) {
           ),
         ].some((t) => t.innerText.trim() === job.text),
     );
+  // Read-only branch. Never open an editor or click through analytics.
+  if (phase === "metrics") {
+    const reply = ownComment();
+    const read = (root, selector, label) => {
+      const el = root?.querySelector(selector);
+      if (!el || !el.getClientRects().length) return null;
+      for (const text of [el.getAttribute("aria-label"), el.innerText]) {
+        const match = text
+          ?.trim()
+          .match(/^(\d{1,3}(?:,\d{3})+|\d+)(?:\s+(.+))?$/);
+        if (match && (!match[2] || label.test(match[2]))) {
+          const n = Number(match[1].replaceAll(",", ""));
+          if (Number.isSafeInteger(n)) return n;
+        }
+      }
+      return null;
+    };
+    const counts = post.querySelector(".social-details-social-counts");
+    const analytics = post.querySelector('a[href*="/analytics/post-summary/"]');
+    const own =
+      !!analytics &&
+      !!samePhoto(
+        post.querySelector(
+          ".update-components-actor img,.feed-shared-actor img",
+        ),
+      );
+    return {
+      likes: read(
+        counts,
+        ".social-details-social-counts__reactions-count,button[aria-label$=' reactions'],button[aria-label$=' likes']",
+        /^(likes?|reactions?)$/i,
+      ),
+      comments: read(
+        counts,
+        ".social-details-social-counts__comments button,button[aria-label$=' comments']",
+        /^comments?$/i,
+      ),
+      replyLikes: read(
+        reply,
+        ".comments-comment-social-bar__reactions-count,.comments-comment-social-bar__reaction-count,button[aria-label$=' reactions']",
+        /^(likes?|reactions?)$/i,
+      ),
+      replyComments: read(
+        reply,
+        ".comments-comment-social-bar__replies-count,.comments-comment-social-bar__reply-count,button[aria-label$=' replies']",
+        /^(repl(y|ies)|comments?)$/i,
+      ),
+      own,
+      views: own
+        ? read(
+            post,
+            'a[href*="/analytics/post-summary/"] [data-test-id="view-count"],a[href*="/analytics/post-summary/"][aria-label$=" views"],.analytics-entry-point__views',
+            /^views?$/i,
+          )
+        : null,
+    };
+  }
   if (ownComment()) return "Check LinkedIn";
   const box = () =>
     post.querySelector(".comments-comment-box, .comments-comment-box--cr");

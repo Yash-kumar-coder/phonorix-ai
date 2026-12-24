@@ -26,6 +26,8 @@ import {
   LockKeyhole,
   Inbox,
   ChartColumn,
+  TrendingUp,
+  Download,
   Package,
   Settings,
 } from "lucide-react";
@@ -77,7 +79,13 @@ function Badge({ i }: { i: number }) {
     </span>
   );
 }
-const tabs = ["Approval Replies", "Activity", "Product", "Settings"];
+const tabs = [
+  "Approval Replies",
+  "Activity",
+  "Product",
+  "Settings",
+  "Engagement",
+];
 const fields = [
   "Name",
   "One-line description",
@@ -120,18 +128,29 @@ async function request(path: string, body = {}) {
         : "Could not confirm the scan. Check your connection and reload.",
   };
 }
-function ExtensionSettings() {
+function ExtensionSettings({ banner }: { banner?: () => void }) {
+  const [connected, setConnected] = useState<boolean>();
+  const [copied, setCopied] = useState(false);
   const [code, setCode] = useState("");
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
   const [warm, setWarm] = useState<{
+    today: number;
+    paused: boolean;
     phase: number;
     unit: string;
     progress: number;
     target: number;
   }>();
   async function change(
-    action: "generate" | "revoke" | "status" | "target" | "advance",
+    action:
+      | "generate"
+      | "revoke"
+      | "status"
+      | "target"
+      | "advance"
+      | "pause"
+      | "resume",
     fields?: FormData,
   ) {
     if (
@@ -143,6 +162,24 @@ function ExtensionSettings() {
       return;
     setBusy(true);
     try {
+      if (["status", "pause", "resume"].includes(action)) {
+        const result = await browserClient()?.rpc("dashboard_extension", {
+          p_action: action,
+        });
+        if (!result?.data || result.error) throw new Error();
+        const data = result.data;
+        setConnected(data.connected);
+        setWarm(data.connected ? data : undefined);
+        if (data.connected) setCode("");
+        setStatus(
+          data.connected
+            ? data.paused
+              ? "Connected · Paused"
+              : "Connected"
+            : "Disconnected",
+        );
+        return;
+      }
       const res = await fetch("/api/extension", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -156,7 +193,9 @@ function ExtensionSettings() {
       });
       if (!res.ok) throw new Error();
       const data = await res.json();
-      setWarm(data.connected ? data : undefined);
+      setConnected(!!data.connected);
+      setCopied(false);
+      setWarm(data.connected ? { ...data, today: warm?.today } : undefined);
       setCode(data.code ?? "");
       setStatus(
         data.code
@@ -179,29 +218,87 @@ function ExtensionSettings() {
   }
   useEffect(() => {
     void change("status");
+    const check = () => {
+      if (!document.hidden) void change("status");
+    };
+    window.addEventListener("focus", check);
+    const timer = setInterval(check, 30000);
+    return () => {
+      window.removeEventListener("focus", check);
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  if (banner)
+    return connected === false ? (
+      <div className="extension-banner">
+        <span>Send approved LinkedIn replies from Chrome.</span>
+        <Button variant="outline" onClick={banner}>
+          Add Extension
+        </Button>
+      </div>
+    ) : null;
   return (
     <>
-      <h2>LinkedIn · Chrome extension</h2>
-      <p>
-        In chrome://extensions enable Developer mode, select Load unpacked and
-        choose the Phonorix extension folder. Open your LinkedIn feed, check the
-        account, then paste the code in Phonorix → Connect.
-      </p>
+      <h2>Add Extension</h2>
+      <Button asChild className="my-3 min-h-12 w-full sm:w-fit">
+        <a download href="/phonorix-extension.zip">
+          <Download />
+          Download Extension
+        </a>
+      </Button>
+      <ol className="list-decimal pl-5 space-y-2 mb-4 text-sm">
+        <li>Download and unzip the extension.</li>
+        <li>
+          Open <strong>chrome://extensions</strong>, enable Developer mode and
+          choose Load unpacked. Select the unzipped folder.
+        </li>
+        <li>
+          Generate a code here. Open your LinkedIn feed, check the account and
+          paste the code into Phonorix → Connect.
+        </li>
+      </ol>
       <p>
         Only Approve &amp; post queues a comment. Up to 10 attempts per 24
         hours, at least 15 minutes apart. LinkedIn may restrict accounts for
         automation. Use manual sharing where required.
       </p>
       <p role="status">{status}</p>
+      {warm && (
+        <div className="extension-banner">
+          <strong>{warm.today ?? "—"} posted today · LinkedIn (UTC)</strong>
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => change(warm.paused ? "resume" : "pause")}
+          >
+            {warm.paused ? "Resume" : "Pause"}
+          </Button>
+        </div>
+      )}
       {code && (
-        <input
-          className="w-full"
-          aria-label="Single-use connect code"
-          readOnly
-          value={code}
-          onFocus={(e) => e.target.select()}
-        />
+        <div className="flex gap-2 mb-3">
+          <input
+            className="min-w-0 flex-1 border rounded-lg px-2"
+            aria-label="Single-use connect code"
+            readOnly
+            value={code}
+            onFocus={(e) => e.target.select()}
+          />
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(code);
+                setCopied(true);
+              } catch {
+                setStatus("Select and copy the code manually.");
+              }
+            }}
+          >
+            {copied ? "Copied" : "Copy code"}
+          </Button>
+        </div>
       )}
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy} onClick={() => change("generate")}>
@@ -303,9 +400,172 @@ function ExtensionSettings() {
     </>
   );
 }
-function Metrics() {
+type EngagementRow = {
+  id: string;
+  platform: string;
+  title: string;
+  url: string;
+  date: string;
+  published: string | null;
+  comment: string | null;
+  clicks: number | null;
+  updated: string | null;
+  metrics: Reply["engagement"];
+};
+function Engagement() {
+  const [rows, setRows] = useState<EngagementRow[]>();
+  const [error, setError] = useState(false);
+  const [platform, setPlatform] = useState("All");
+  const [refresh, setRefresh] = useState(0);
+  useEffect(() => {
+    let current = true;
+    async function load() {
+      const result = await browserClient()?.rpc("engagement_rows", {});
+      if (!current) return;
+      setError(!Array.isArray(result?.data));
+      if (Array.isArray(result?.data)) setRows(result.data);
+    }
+    void load();
+    const timer = setInterval(() => {
+      if (!document.hidden) void load();
+    }, 60000);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [refresh]);
+  if (error)
+    return (
+      <p role="alert">
+        Could not load engagement.{" "}
+        <Button onClick={() => setRefresh((v) => v + 1)}>Retry</Button>
+      </p>
+    );
+  if (!rows) return <p role="status">Loading engagement…</p>;
+  const list = rows.filter(
+    (r) => platform === "All" || platform === r.platform,
+  );
+  const total = (key: "likes" | "comments" | "views" | "clicks") => {
+    const values = list.flatMap(
+      (r) => (key === "clicks" ? r.clicks : r.metrics?.[key]) ?? [],
+    );
+    return values.length
+      ? values.reduce((a, b) => a + b, 0).toLocaleString()
+      : "—";
+  };
+  const summary = [
+    list.length,
+    total("likes"),
+    total("comments"),
+    total("clicks"),
+    total("views"),
+  ];
   return (
-    <dl className="metrics" aria-label="Post metrics unavailable">
+    <>
+      <div className="filters">
+        <div role="group" aria-label="Engagement by platform">
+          {["All", ...platforms].map((name, i) => (
+            <Button
+              key={name}
+              variant="ghost"
+              aria-pressed={platform === name}
+              onClick={() => setPlatform(name)}
+            >
+              {i > 0 && <Badge i={i - 1} />}
+              {name} ·{" "}
+              {i ? rows.filter((r) => r.platform === name).length : rows.length}
+            </Button>
+          ))}
+        </div>
+      </div>
+      <dl className="engagement-grid">
+        {[
+          "Total Posts",
+          "Total Likes",
+          "Total Comments",
+          "Total Link Clicks",
+          "Views",
+        ].map((name, i) => (
+          <div key={name}>
+            <dt>{name}</dt>
+            <dd>{summary[i]}</dd>
+          </div>
+        ))}
+      </dl>
+      <section>
+        <h2>Post performance</h2>
+        <p>
+          Posts count confirmed replies. Totals sum available source post
+          counts. LinkedIn likes include reactions. Views are for your own posts
+          only. A dash means unavailable.
+        </p>
+        {!list.length && <p>No confirmed replies yet.</p>}
+        {list.map((row) => (
+          <div className="record" key={row.id}>
+            <div className="row">
+              <Badge i={platforms.indexOf(row.platform)} />
+              <strong>{row.platform}</strong>
+              <small>
+                {row.published ? "Published" : "Replied"}{" "}
+                {new Date(row.published || row.date).toLocaleDateString()}
+              </small>
+            </div>
+            <a
+              className="block my-3 underline underline-offset-4"
+              href={row.url}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {row.title} ↗
+            </a>
+            <dl className="post-values">
+              {["Likes", "Comments", "Link clicks", "Views"].map((label, i) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>
+                    {[
+                      row.metrics?.likes,
+                      row.metrics?.comments,
+                      row.clicks,
+                      row.metrics?.views,
+                    ][i] ?? "—"}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p>
+              {row.comment ? (
+                <a href={row.comment} target="_blank" rel="noreferrer">
+                  Your reply ↗
+                </a>
+              ) : (
+                "Your reply"
+              )}{" "}
+              · {row.metrics?.replyLikes ?? "—"} likes ·{" "}
+              {row.metrics?.replyComments ?? "—"} replies
+            </p>
+            {row.updated && (
+              <small>
+                Last checked {new Date(row.updated).toLocaleString()}
+              </small>
+            )}
+          </div>
+        ))}
+      </section>
+    </>
+  );
+}
+
+function Metrics({ item }: { item: Reply }) {
+  const values = [
+    item.engagement?.views,
+    item.engagement?.likes,
+    item.engagement?.comments,
+    null,
+    item.clicks,
+  ];
+  return (
+    <dl className="metrics" aria-label="Post metrics">
       {metrics.map((name, i) => {
         const Icon = [Eye, Heart, MessageCircle, Share2, MousePointerClick][i];
         return (
@@ -314,7 +574,7 @@ function Metrics() {
               <Icon />
               {name}
             </dt>
-            <dd>—</dd>
+            <dd>{values[i] ?? "—"}</dd>
           </div>
         );
       })}
@@ -453,15 +713,46 @@ function Card({
             Drafted reply
           </small>
           {edit !== undefined ? (
-            <textarea
-              autoFocus
-              maxLength={1500}
-              rows={5}
-              aria-label="Edit draft"
-              disabled={busy}
-              value={edit}
-              onChange={(e) => setEdit(e.target.value)}
-            />
+            <>
+              <textarea
+                autoFocus
+                maxLength={1500}
+                rows={5}
+                aria-label="Edit draft"
+                disabled={busy}
+                value={edit}
+                onChange={(e) => setEdit(e.target.value)}
+              />
+              <Button
+                disabled={busy}
+                variant="ghost"
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const result = await browserClient()?.rpc("product_link", {
+                      p_id: item.id,
+                    });
+                    if (!result?.data) throw new Error();
+                    const link =
+                      "https://phonorix-ai.vercel.app/r/" + result.data.id;
+                    setFeedback("Tracked destination · " + result.data.url);
+                    setEdit((old) =>
+                      old === undefined || old.includes(link)
+                        ? old
+                        : (old.trim() + " " + link).trim(),
+                    );
+                  } catch {
+                    setFeedback(
+                      "Save a public product URL first. LinkedIn warmup replies cannot include links.",
+                    );
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Insert tracked product link
+              </Button>
+            </>
           ) : (
             <p>{item.reply}</p>
           )}
@@ -543,7 +834,12 @@ function Card({
                 Cancel
               </Button>
               <Button
-                disabled={busy || !edit.trim() || edit.trim() === item.reply}
+                disabled={
+                  busy ||
+                  !edit.trim() ||
+                  edit.length > 1500 ||
+                  edit.trim() === item.reply
+                }
                 onClick={() => review("edit")}
               >
                 Save draft
@@ -594,7 +890,7 @@ function Card({
           </p>
         )}
       </div>
-      {showMetrics && item.status !== "rejected" && <Metrics />}
+      {showMetrics && item.status !== "rejected" && <Metrics item={item} />}
     </motion.article>
   );
 }
@@ -644,7 +940,8 @@ function Activity({
       <section>
         <h2>Post performance</h2>
         <p>
-          Engagement metrics are unavailable. Manual shares are not tracked.
+          Open Engagement for post and reply metrics. Manual shares are not
+          tracked.
         </p>
         {!items.length && <p>No replies yet.</p>}
         {items.map((x) => (
@@ -655,7 +952,7 @@ function Activity({
               <small>Reply · {x.posted ? "Posted" : states[x.status]}</small>
             </div>
             <p>{x.body}</p>
-            <Metrics />
+            <Metrics item={x} />
           </div>
         ))}
       </section>
@@ -811,7 +1108,7 @@ function Workspace({
         <nav aria-label="Dashboard" className={menu ? "open" : ""}>
           <small>Workspace</small>
           {tabs.map((name, i) => {
-            const Icon = [Inbox, ChartColumn, Package, Settings][i];
+            const Icon = [Inbox, ChartColumn, Package, Settings, TrendingUp][i];
             return (
               <Button
                 key={name}
@@ -873,9 +1170,12 @@ function Workspace({
                 "Track your reviews and see what each platform reports.",
                 "Describe your product once to shape your reply drafts.",
                 "Control your workspace and review the publishing rules.",
+                "See how conversations are developing after your replies were posted.",
               ][tab]
             }
           </p>
+          {tab === 0 && <ExtensionSettings banner={() => go(3)} />}
+          {tab === 4 && <Engagement />}
           {(tab === 0 || tab === 2) && notices.length > 0 && (
             <ul className="notices">
               {notices.map((notice) => (
@@ -1183,6 +1483,9 @@ function Workspace({
           {tab === 3 && (
             <>
               <section>
+                <ExtensionSettings />
+              </section>
+              <section>
                 <h2>Profile</h2>
                 <Button
                   variant="outline"
@@ -1198,9 +1501,7 @@ function Workspace({
                 </label>
                 <p>Notifications are coming soon.</p>
               </section>
-              <section>
-                <ExtensionSettings />
-              </section>
+
               <section>
                 <h2>Danger zone</h2>
                 <p>
