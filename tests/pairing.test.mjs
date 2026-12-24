@@ -19,7 +19,7 @@ test("dashboard bridge detects on localhost but only pairs from the production t
     };
     window.top = window;
     const runtime = {
-      getManifest: () => ({ version: "0.4.0" }),
+      getManifest: () => ({ version: "0.5.0" }),
       sendMessage: async (msg) => {
         assert.deepEqual({ ...msg }, { action: "connect", code });
         calls++;
@@ -33,7 +33,7 @@ test("dashboard bridge detects on localhost but only pairs from the production t
       location: { origin: site, pathname: "/dashboard" },
       chrome: { runtime },
     });
-    assert.equal(dataset.phonorixExtension, "0.4.0");
+    assert.equal(dataset.phonorixExtension, "0.5.0");
     return window;
   }
   assert.equal(install("http://localhost:3000").message, undefined);
@@ -114,6 +114,8 @@ test("pairing checks sender, LinkedIn session and storage without returning secr
   t.after(() => delete globalThis.chrome);
   const api = t.mock.method(globalThis, "fetch", async (url, init) => {
     assert.equal(url, origin + "/api/extension");
+    if (JSON.parse(init.body).action === "resume")
+      return Response.json({ paused: false });
     if (JSON.parse(init.body).action === "pause")
       return Response.json({ paused: true });
     assert.deepEqual(JSON.parse(init.body), { action: "connect", code });
@@ -157,4 +159,17 @@ test("pairing checks sender, LinkedIn session and storage without returning secr
   assert.equal(state.paused, true);
   assert.equal(state.pauseRequested, undefined);
   assert.equal(api.mock.callCount(), 3);
+  haveHandle = true;
+  const resume = (confirmHandle) =>
+    new Promise((resolve) =>
+      receive(
+        { action: "resume", confirmHandle },
+        { url: chrome.runtime.getURL("popup.html") },
+        resolve,
+      ),
+    );
+  assert.deepEqual(await resume(), { confirmHandle: "own" });
+  assert.equal(state.paused, true);
+  assert.equal((await resume("own")).paused, false);
+  assert.equal(state.account.handle, "own");
 });

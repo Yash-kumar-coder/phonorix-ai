@@ -1,5 +1,5 @@
 // Chrome serializes the injected function without its imports. Identity stays in Chrome.
-export async function linkedIn(job, account, phase) {
+export async function linkedIn(job, account, phase, verified = false) {
   const wait = () => new Promise((resolve) => setTimeout(resolve, 400));
   const blocked = () =>
     /checkpoint|challenge|captcha/i.test(location.pathname) ||
@@ -24,12 +24,17 @@ export async function linkedIn(job, account, phase) {
   const handle = (value) => {
     if (!value) return;
     const url = URL.parse(value, "https://www.linkedin.com");
-    if (!url || url.origin !== "https://www.linkedin.com") return;
+    if (
+      !url ||
+      !/^https:\/\/(?:(?:www|[a-z]{2})\.)?linkedin\.com$/.test(url.origin)
+    )
+      return;
     const slug = url.pathname.match(/^\/in\/([^/]+)\/?$/i)?.[1];
     if (!slug) return;
     try {
-      const id = decodeURIComponent(slug).toLowerCase();
-      if (id !== "me" && /^[\p{L}\p{N}_.-]+$/u.test(id)) return id;
+      const id = decodeURIComponent(slug).normalize().toLowerCase();
+      if (id !== "me" && id.length <= 100 && /^[\p{L}\p{N}_.-]+$/u.test(id))
+        return id;
     } catch {
       /* Ignore malformed profile links. */
     }
@@ -51,11 +56,55 @@ export async function linkedIn(job, account, phase) {
         ?.content?.match(/^[1-9]\d*$/)?.[0],
       photo: photo(
         document.querySelector(
-          "header img.global-nav__me-photo, .global-nav__me img, button.global-nav__primary-link-me-menu-trigger img",
+          "header img.global-nav__me-photo, .global-nav__me img, button.global-nav__primary-link-me-menu-trigger img, .feed-identity-module img, .profile-card-profile-link img",
         ),
       ),
     };
   };
+  // Numeric profile links and vanity names are different namespaces.
+  // Only link them when the signed-in profile supplies both.
+  const numeric = (value) => /^\d+$/.test(value);
+  if (typeof account === "string") account = { photo: account };
+  const compare = (current) => {
+    if (account?.member && current.member && account.member !== current.member)
+      return false;
+    const a = account?.handle,
+      b = current.handle;
+    if (a && b && a === b) return true;
+    if (account?.member && account.member === current.member) return true;
+    if (a && b && numeric(a) === numeric(b)) return false;
+    if (
+      (numeric(a) && a === current.member) ||
+      (numeric(b) && b === account?.member)
+    )
+      return true;
+    if (a && b && (account.alias === b || current.alias === a)) return true;
+    if (account?.photo && account.photo === current.photo) return true;
+  };
+  const mismatch = (current) =>
+    account.handle && current.handle
+      ? `Account mismatch. Expected @${account.handle}, detected @${current.handle}`
+      : "Account mismatch";
+  const unknown = "Identity unverified";
+  // This branch runs locally in the worker. Never bind a different account on retry.
+  if (phase === "upgrade") {
+    const same = compare(verified);
+    if (!same) return same === false ? mismatch(verified) : unknown;
+    const result = { ...account, partial: false };
+    for (const key of ["member", "handle", "photo", "alias"])
+      if (verified[key]) result[key] = verified[key];
+    if (
+      account.handle &&
+      verified.handle &&
+      numeric(account.handle) !== numeric(verified.handle)
+    ) {
+      result.handle = numeric(account.handle)
+        ? verified.handle
+        : account.handle;
+      result.alias = numeric(account.handle) ? account.handle : verified.handle;
+    }
+    return result;
+  }
   if (!job) {
     if (loggedOut()) return { error: "LI_SIGN_IN" };
     if (blocked()) return { error: "LI_CHECKPOINT" };
@@ -66,9 +115,18 @@ export async function linkedIn(job, account, phase) {
         handle(location.href) ||
         handle(document.querySelector('link[rel="canonical"]')?.href) ||
         handle(document.querySelector('meta[property="og:url"]')?.content);
-      if (id && self.handle && self.handle !== id)
-        return { error: "LI_CONFLICT" };
-      if (id) self.handle = id;
+      if (id && self.handle && self.handle !== id) {
+        if (numeric(id) === numeric(self.handle))
+          return { error: "LI_CONFLICT" };
+        self.alias = numeric(id) ? id : self.handle;
+        if (!numeric(id)) self.handle = id;
+      } else if (id) self.handle = id;
+      if (id && !self.photo)
+        self.photo = photo(
+          document.querySelector(
+            "main img.pv-top-card-profile-picture__image--show,main .pv-top-card-profile-picture img",
+          ),
+        );
     }
     if (self.handle || self.member || self.photo) return self;
     const profile = document.querySelector(
@@ -84,14 +142,7 @@ export async function linkedIn(job, account, phase) {
     );
     return signedIn || detail ? { partial: true } : null;
   }
-  // Retain compatibility with existing installations that stored just a photo ID.
-  if (typeof account === "string") account = { photo: account };
-  const matches = (current) => {
-    for (const key of ["member", "handle", "photo"]) {
-      if (account?.[key] && current[key]) return account[key] === current[key];
-    }
-    return false;
-  };
+  const matches = (current) => compare(current) === true;
   const actor = (root) => ({
     handle: handle(root?.querySelector?.('a[href*="/in/"]')?.href),
     photo: photo(root?.querySelector?.("img")),
@@ -108,7 +159,16 @@ export async function linkedIn(job, account, phase) {
     if (blocked() || loggedOut()) return "LinkedIn warning";
     if (location.origin + location.pathname !== job.url)
       return "Check LinkedIn";
-    if (!matches(nav())) return "Account mismatch";
+    const current = nav();
+    const same = compare(current);
+    if (same === false) return mismatch(current);
+    if (same && current.photo && (current.handle || current.member))
+      account = { ...account, photo: current.photo };
+    if (
+      !same &&
+      (!verified || current.handle || current.member || current.photo)
+    )
+      return unknown;
   };
   for (let i = 0; i < 20 && !find(); i++) {
     if (blocked()) return "LinkedIn warning";
@@ -211,7 +271,10 @@ export async function linkedIn(job, account, phase) {
   )
     return "Editor unavailable";
   const editorIdentity = actor(form);
-  if (!matches(editorIdentity)) return "Account mismatch";
+  if (form.querySelector('a[href*="/company/"]')?.href?.includes("/company/"))
+    return unknown;
+  const same = compare(editorIdentity);
+  if (!same) return same === false ? mismatch(editorIdentity) : unknown;
   if (phase === "prepare") {
     if (editor.innerText.trim() || safe()) return "Check LinkedIn";
     editor.focus();

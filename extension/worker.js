@@ -49,7 +49,7 @@ function progress(data) {
           data.unit,
   };
 }
-async function linkedInAccount() {
+async function linkedInAccount(rechecking = false) {
   const tab = await chrome.tabs
     .create({ active: false, url: "https://www.linkedin.com/feed/" })
     .catch(() => {
@@ -97,16 +97,33 @@ async function linkedInAccount() {
           result.member !== fallback.member
         )
           throw new Error("[LI_CONFLICT] " + errors.LI_CONFLICT);
-        if (result?.handle)
+        if (
+          result?.handle &&
+          fallback?.handle &&
+          result.handle !== fallback.handle &&
+          /^\d+$/.test(result.handle) === /^\d+$/.test(fallback.handle)
+        )
+          throw new Error("[LI_CONFLICT] " + errors.LI_CONFLICT);
+        if (
+          result?.handle &&
+          (phase === "self" ||
+            ((!rechecking || result.photo) && !/^\d+$/.test(result.handle)))
+        )
           return {
             ...fallback,
             ...result,
+            alias:
+              result.alias ||
+              (fallback?.handle !== result.handle
+                ? fallback?.handle
+                : undefined),
             member: result.member || fallback?.member,
             photo: result.photo || fallback?.photo,
             partial: false,
           };
-        if (result?.member || result?.photo) fallback = result;
-        else if (result?.partial) fallback ||= result;
+        if (result?.member || result?.photo || result?.handle) {
+          if (!fallback?.handle || result.handle) fallback = result;
+        } else if (result?.partial) fallback ||= result;
         if (phase === "feed" && i >= 5) break;
       }
     }
@@ -119,8 +136,8 @@ async function linkedInAccount() {
   }
 }
 const partialNote =
-  "[LI_PARTIAL] Connected. Posting is paused until LinkedIn shows a profile identifier. Open your profile, then revoke and reconnect in Settings.";
-async function controls({ action, code }) {
+  "[LI_PARTIAL] Connected. Posting is paused until LinkedIn shows a profile identifier. Open your profile and click Resume in the extension to verify it.";
+async function controls({ action, code, confirmHandle }) {
   const { token, note, account } = await store.get([
     "token",
     "note",
@@ -172,18 +189,25 @@ async function controls({ action, code }) {
     return progress(data);
   }
   if (!token) return { connected: false };
-  if (account?.partial && action === "resume") throw new Error(partialNote);
+  if (account?.partial && action === "resume") {
+    const fresh = await linkedInAccount();
+    if (!fresh.handle) throw new Error(partialNote);
+    if (confirmHandle !== fresh.handle) return { confirmHandle: fresh.handle };
+    if ((await store.get("token")).token !== token)
+      throw new Error("Connection changed. Retry.");
+    await store.set({ account: fresh });
+  }
   if (action === "pause")
     await store.set({ paused: true, pauseRequested: true });
   const data = await api(token, action === "status" ? undefined : { action });
   if (action === "pause" || action === "resume")
     await store.remove("pauseRequested");
   if (
-    !account?.partial &&
-    (action === "resume" ||
-      (action === "status" &&
-        data.paused === false &&
-        !(await store.get("pauseRequested")).pauseRequested))
+    action === "resume" ||
+    (!account?.partial &&
+      action === "status" &&
+      data.paused === false &&
+      !(await store.get("pauseRequested")).pauseRequested)
   )
     await store.set({ paused: false, note: "" });
   const { paused } = await store.get("paused");
@@ -222,10 +246,23 @@ async function deliver(token, account, job) {
       if (current.status === "complete" && current.url) break;
       await wait(500);
     }
-    if (job.ticket)
-      return await inject(tab.id, linkedIn, [job, account, "metrics"]);
-    const ready = await inject(tab.id, linkedIn, [job, account, "prepare"]);
-    if (ready !== "ready") return ready;
+
+    let verified = false;
+    const phase = job.ticket ? "metrics" : "prepare";
+    let ready = await inject(tab.id, linkedIn, [job, account, phase]);
+    // Retry only before inserting text. Never repeat a submission.
+    if (ready === "Identity unverified") {
+      const fresh = await linkedInAccount(true).catch(() => null);
+      if (!fresh) return ready;
+      const upgraded = await linkedIn(null, account, "upgrade", fresh);
+      if (typeof upgraded === "string") return upgraded;
+      if ((await store.get("token")).token !== token) return "Paused";
+      account = upgraded;
+      await store.set({ account });
+      verified = true;
+      ready = await inject(tab.id, linkedIn, [job, account, phase, verified]);
+    }
+    if (job.ticket || ready !== "ready") return ready;
     await wait(1800 + Math.random() * 1800);
     const remote = await api(token);
     const local = await store.get(["paused", "token"]);
@@ -236,7 +273,7 @@ async function deliver(token, account, job) {
       Date.now() - start > 45000
     )
       return "Paused";
-    return await inject(tab.id, linkedIn, [job, account, "submit"]);
+    return await inject(tab.id, linkedIn, [job, account, "submit", verified]);
   } finally {
     await chrome.tabs.remove(tab.id).catch(() => {});
   }

@@ -54,14 +54,23 @@ const input = z.discriminatedUnion("action", [
   z.object({
     action: z.enum(["failed", "restricted"]),
     id,
-    reason: z.enum([
-      "Account mismatch",
-      "Check LinkedIn",
-      "Editor unavailable",
-      "Delivery unconfirmed",
-      "Paused",
-      "LinkedIn warning",
-    ]),
+    reason: z
+      .enum([
+        "Account mismatch",
+        "Identity unverified",
+        "Check LinkedIn",
+        "Editor unavailable",
+        "Delivery unconfirmed",
+        "Paused",
+        "LinkedIn warning",
+      ])
+      .or(
+        z
+          .string()
+          .regex(
+            /^Account mismatch\. Expected @[\p{L}\p{N}_.-]{1,100}, detected @[\p{L}\p{N}_.-]{1,100}$/u,
+          ),
+      ),
   }),
 ]);
 
