@@ -12,15 +12,9 @@ const key = z.string().regex(/^[a-f0-9]{64}$/);
 const id = z.string().uuid();
 const count = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).nullable();
 const input = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("generate"), replace: z.boolean().optional() }),
   z.object({
-    action: z.enum([
-      "generate",
-      "revoke",
-      "status",
-      "advance",
-      "pause",
-      "resume",
-    ]),
+    action: z.enum(["revoke", "status", "advance", "pause", "resume"]),
   }),
   z.object({
     action: z.literal("target"),
@@ -88,8 +82,31 @@ async function handle(request: Request) {
     if (typeof user !== "string") return user;
     args.p_user = user;
     if (body?.action === "target") args.p_value = JSON.stringify(body);
-    if (action === "generate") output.code = secret();
-    args.p_hash = hash(output.code ?? "");
+    if (body?.action === "generate") {
+      const code = secret();
+      const { data: expiresAt, error } = await db.rpc("issue_extension_code", {
+        p_user: user,
+        p_hash: hash(code),
+        p_replace: body.replace === true,
+      });
+      if (error) {
+        console.error("Extension pairing failed", error.code);
+        return message(
+          "Could not save a connect code. Try again or contact support.",
+          503,
+        );
+      }
+      if (!expiresAt)
+        return message(
+          "An extension is already connected. Refresh status before replacing it.",
+          409,
+        );
+      return Response.json(
+        { code, expiresAt },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    args.p_hash = hash("");
   } else if (body?.action === "connect") {
     args.p_hash = hash(body.code);
     output.token = secret();

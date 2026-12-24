@@ -3,7 +3,7 @@
 import "../app/style.css";
 import { browserClient } from "../lib/auth/browser";
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, MotionConfig } from "motion/react";
 import {
   ArrowRight,
@@ -131,9 +131,24 @@ async function request(path: string, body = {}) {
 function ExtensionSettings({ banner }: { banner?: () => void }) {
   const [connected, setConnected] = useState<boolean>();
   const [copied, setCopied] = useState(false);
-  const [code, setCode] = useState("");
-  const [status, setStatus] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [pair, setPair] = useState<{ code: string; expiresAt: string }>();
+  const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState<"generate" | "revoke">();
+  const [pending, setPending] = useState("");
+  const busy = !!pending;
+  const requestId = useRef(0);
+  const saving = useRef(false);
+  useEffect(() => {
+    if (!pair) return;
+    const timer = setTimeout(
+      () => {
+        setPair(undefined);
+        setError("This code expired. Generate a new code.");
+      },
+      Math.max(0, Date.parse(pair.expiresAt) - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [pair]);
   const [warm, setWarm] = useState<{
     today: number;
     paused: boolean;
@@ -153,67 +168,80 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
       | "resume",
     fields?: FormData,
   ) {
-    if (
-      (action === "generate" || action === "revoke") &&
-      !window.confirm(
-        "This disconnects the previous extension, resets warmup and cancels queued jobs. A submission already in progress may complete. Continue?",
-      )
-    )
+    if (saving.current) return;
+    const replace = action === "generate" && connected === true;
+    if ((replace || action === "revoke") && confirm !== action) {
+      setConfirm(action);
       return;
-    setBusy(true);
+    }
+    const current = ++requestId.current;
+    if (action !== "status") {
+      saving.current = true;
+      setPending(action);
+      setError("");
+      setConfirm(undefined);
+    }
     try {
       if (["status", "pause", "resume"].includes(action)) {
         const result = await browserClient()?.rpc("dashboard_extension", {
           p_action: action,
         });
+        if (current !== requestId.current) return;
         if (!result?.data || result.error) throw new Error();
         const data = result.data;
         setConnected(data.connected);
         setWarm(data.connected ? data : undefined);
-        if (data.connected) setCode("");
-        setStatus(
-          data.connected
-            ? data.paused
-              ? "Connected · Paused"
-              : "Connected"
-            : "Disconnected",
-        );
+        if (data.connected) setPair(undefined);
         return;
       }
       const res = await fetch("/api/extension", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           action,
+          replace,
           ...(fields && {
             unit: fields.get("unit"),
             target: Number(fields.get("target")),
           }),
         }),
       });
-      if (!res.ok) throw new Error();
-      const data = await res.json();
+      const data = await res.json().catch(() => null);
+      if (!res.ok) {
+        setError(
+          res.status === 401
+            ? "Your session expired. Sign in again to continue."
+            : data?.message || "Extension request failed. Please try again.",
+        );
+        return;
+      }
+      if (action === "generate") {
+        if (
+          typeof data?.code !== "string" ||
+          !/^[a-f0-9]{64}$/.test(data.code) ||
+          !Number.isFinite(Date.parse(data.expiresAt))
+        )
+          throw new Error();
+        setPair(data);
+      } else setPair(undefined);
       setConnected(!!data.connected);
       setCopied(false);
       setWarm(data.connected ? { ...data, today: warm?.today } : undefined);
-      setCode(data.code ?? "");
-      setStatus(
-        data.code
-          ? "Single-use code · expires in 10 minutes"
-          : data.connected
-            ? data.paused
-              ? "Paused"
-              : "Connected"
-            : "Disconnected",
-      );
     } catch {
-      setStatus(
-        action === "advance"
-          ? "Finish queued jobs and refresh warmup progress first."
-          : "Could not confirm the connection. Refresh status before continuing.",
-      );
+      if (current === requestId.current)
+        setError(
+          action === "generate"
+            ? "Could not confirm code generation. Check your connection and try again."
+            : action === "status"
+              ? "Could not refresh the extension status. Check your connection and sign-in."
+              : "Could not update the extension. Refresh status and retry.",
+        );
     } finally {
-      setBusy(false);
+      if (action !== "status") {
+        saving.current = false;
+        setPending("");
+      }
     }
   }
   useEffect(() => {
@@ -263,7 +291,47 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
         hours, at least 15 minutes apart. LinkedIn may restrict accounts for
         automation. Use manual sharing where required.
       </p>
-      <p role="status">{status}</p>
+      <p role="status">
+        {pending === "generate" ? (
+          "Generating code…"
+        ) : pair ? (
+          <>
+            Single-use code · Expires at{" "}
+            <time dateTime={pair.expiresAt}>
+              {new Date(pair.expiresAt).toLocaleTimeString()}
+            </time>
+          </>
+        ) : connected === undefined ? (
+          "Checking connection…"
+        ) : connected ? (
+          warm?.paused ? (
+            "Connected · Paused"
+          ) : (
+            "Connected"
+          )
+        ) : (
+          "Disconnected"
+        )}
+      </p>
+      {error && (
+        <p role="alert" className="font-semibold">
+          {error}
+        </p>
+      )}
+      {confirm && (
+        <div className="extension-banner">
+          <span>
+            This disconnects the previous extension, resets warmup and cancels
+            queued jobs. A submission in progress may complete.
+          </span>
+          <Button variant="outline" onClick={() => setConfirm(undefined)}>
+            Cancel
+          </Button>
+          <Button onClick={() => change(confirm)}>
+            {confirm === "generate" ? "Replace connection" : "Confirm revoke"}
+          </Button>
+        </div>
+      )}
       {warm && (
         <div className="extension-banner">
           <strong>{warm.today ?? "—"} posted today · LinkedIn (UTC)</strong>
@@ -276,23 +344,26 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
           </Button>
         </div>
       )}
-      {code && (
+      {pair && (
         <div className="flex gap-2 mb-3">
           <input
             className="min-w-0 flex-1 border rounded-lg px-2"
             aria-label="Single-use connect code"
             readOnly
-            value={code}
+            value={pair.code}
             onFocus={(e) => e.target.select()}
           />
           <Button
             variant="outline"
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(code);
+                await navigator.clipboard.writeText(pair.code);
+                setError("");
                 setCopied(true);
               } catch {
-                setStatus("Select and copy the code manually.");
+                setError(
+                  "Clipboard unavailable. Select and copy the code manually.",
+                );
               }
             }}
           >
@@ -301,8 +372,13 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
         </div>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button disabled={busy} onClick={() => change("generate")}>
-          Generate code
+        <Button
+          type="button"
+          disabled={busy || !!pair || !!confirm}
+          aria-busy={pending === "generate"}
+          onClick={() => change("generate")}
+        >
+          {pending === "generate" ? "Generating…" : "Generate code"}
         </Button>
         <Button
           disabled={busy}
@@ -314,7 +390,10 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
         <Button
           disabled={busy}
           variant="ghost"
-          onClick={() => change("status")}
+          onClick={() => {
+            setError("");
+            void change("status");
+          }}
         >
           Refresh status
         </Button>
