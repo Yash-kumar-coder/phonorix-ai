@@ -164,29 +164,72 @@ export function WaitlistPage({
   );
 }
 
-// Owner-only view: how many people pre-registered, who they are, and
-// which marketing source brought them.
+// Owner-only view: traffic (visitors, clicks, signups), how many people
+// pre-registered, who they are, and which marketing source brought them.
+// All data is first-party, from our own Supabase tables.
+type AnalyticsRow = {
+  event_type: string;
+  path?: string | null;
+  utm_source?: string | null;
+  referrer?: string | null;
+  session_id: string;
+  created_at?: string;
+};
+
+const eventLabels: Record<string, string> = {
+  page_view: "Page view",
+  get_started_click: "Get started click",
+  signup: "Sign up",
+  waitlist_joined: "Waitlist joined",
+};
+
+function sourceOf(row: { utm_source?: string | null; referrer?: string | null }) {
+  if (row.utm_source) return row.utm_source;
+  if (row.referrer) {
+    try {
+      return new URL(row.referrer).hostname.replace(/^www\./, "");
+    } catch {
+      return "referral";
+    }
+  }
+  return "direct / unknown";
+}
+
 export function WaitlistAdmin() {
   const [rows, setRows] = useState<Entry[]>();
+  const [events, setEvents] = useState<AnalyticsRow[]>();
   const [error, setError] = useState("");
+  const [trafficError, setTrafficError] = useState(false);
 
   useEffect(() => {
     let current = true;
     async function load() {
       const client = browserClient();
-      const result = await client
-        ?.from("waitlist")
-        .select(
-          "email,product_name,product_url,product_description,utm_source,utm_medium,utm_campaign,created_at",
-        )
-        .order("created_at", { ascending: false });
+      const [waitlist, analytics] = await Promise.all([
+        client
+          ?.from("waitlist")
+          .select(
+            "email,product_name,product_url,product_description,utm_source,utm_medium,utm_campaign,created_at",
+          )
+          .order("created_at", { ascending: false }),
+        client
+          ?.from("analytics_events")
+          .select("event_type,path,utm_source,referrer,session_id,created_at")
+          .order("created_at", { ascending: false })
+          .limit(5000),
+      ]);
       if (!current) return;
-      if (!result || result.error) {
+      if (!waitlist || waitlist.error) {
         setError(
           "Waitlist table is not available yet. Apply the waitlist migration in Supabase, then refresh.",
         );
       } else {
-        setRows(result.data as Entry[]);
+        setRows(waitlist.data as Entry[]);
+      }
+      if (!analytics || analytics.error) {
+        setTrafficError(true);
+      } else {
+        setEvents(analytics.data as AnalyticsRow[]);
       }
     }
     void load();
@@ -204,16 +247,90 @@ export function WaitlistAdmin() {
     sources.set(source, (sources.get(source) ?? 0) + 1);
   }
 
+  const all = events ?? [];
+  const count = (type: string) =>
+    all.filter((event) => event.event_type === type).length;
+  const visitors = new Set(
+    all
+      .filter((event) => event.event_type === "page_view")
+      .map((event) => event.session_id),
+  ).size;
+  const conversion =
+    visitors > 0 ? Math.round((rows.length / visitors) * 1000) / 10 : null;
+  const trafficSources = new Map<string, Set<string>>();
+  for (const event of all) {
+    if (event.event_type !== "page_view") continue;
+    const source = sourceOf(event);
+    if (!trafficSources.has(source)) trafficSources.set(source, new Set());
+    trafficSources.get(source)?.add(event.session_id);
+  }
+  const stats: Array<[string, string]> = [
+    ["Visitors", trafficError ? "—" : String(visitors)],
+    ["Page views", trafficError ? "—" : String(count("page_view"))],
+    ["Get started clicks", trafficError ? "—" : String(count("get_started_click"))],
+    ["Sign ups", trafficError ? "—" : String(count("signup"))],
+    ["Waitlist", `${rows.length} / 50`],
+    ["Conversion", conversion === null ? "—" : `${conversion}%`],
+  ];
+
   return (
     <section>
       <style>{waitlistCss}</style>
-      <h2>
+      <h2>Traffic &amp; waitlist</h2>
+      <div className="traffic-stats">
+        {stats.map(([label, value]) => (
+          <div key={label} className="traffic-stat">
+            <strong>{value}</strong>
+            <span>{label}</span>
+          </div>
+        ))}
+      </div>
+      {trafficError ? (
+        <p role="alert">
+          Traffic table is not available yet. Apply the analytics migration
+          in Supabase, then refresh. Waitlist data below is unaffected.
+        </p>
+      ) : (
+        <>
+          {trafficSources.size > 0 && (
+            <p>
+              Visitors by source:{" "}
+              {[...trafficSources.entries()]
+                .sort((a, b) => b[1].size - a[1].size)
+                .map(([source, sessions]) => `${source} (${sessions.size})`)
+                .join(" · ")}
+            </p>
+          )}
+          {all.length > 0 && (
+            <>
+              <h3>Recent activity</h3>
+              <ul className="traffic-recent">
+                {all.slice(0, 20).map((event, index) => (
+                  <li key={`${event.created_at}-${index}`}>
+                    <span>{eventLabels[event.event_type] ?? event.event_type}</span>
+                    <span>{event.path || "/"}</span>
+                    <span>{sourceOf(event)}</span>
+                    <span>
+                      {event.created_at
+                        ? new Date(event.created_at).toLocaleString("en-IN", {
+                            day: "numeric",
+                            month: "short",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })
+                        : "—"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </>
+      )}
+      <h3>
         {rows.length} pre-registered {rows.length === 1 ? "person" : "people"}
-      </h2>
-      <p>
-        Goal: 50. Traffic and clicks are in Vercel Analytics; signups and
-        waitlist joins are tracked as events there too.
-      </p>
+      </h3>
+      <p>Goal: 50 pre-registrations before building further.</p>
       {rows.length > 0 && (
         <p>
           By source:{" "}
@@ -289,4 +406,12 @@ const waitlistCss = `
 .waitlist-table{width:100%;border-collapse:collapse;font-size:14px}
 .waitlist-table th,.waitlist-table td{text-align:left;padding:10px 12px;border-bottom:1px solid #e5e5e0;vertical-align:top}
 .waitlist-table td small{display:block;color:#666;margin-top:2px}
+.traffic-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:16px 0}
+.traffic-stat{border:1px solid #e5e5e0;border-radius:14px;padding:16px;background:#fff}
+.traffic-stat strong{display:block;font-size:26px;letter-spacing:-.02em}
+.traffic-stat span{color:#666;font-size:13px}
+.traffic-recent{list-style:none;padding:0;margin:0 0 20px;font-size:14px}
+.traffic-recent li{display:grid;grid-template-columns:1.2fr 1fr 1fr auto;gap:12px;padding:8px 0;border-bottom:1px solid #eee;color:#444}
+.traffic-recent li span:first-child{color:#111;font-weight:600}
+@media(max-width:640px){.traffic-recent li{grid-template-columns:1fr auto}}
 `;
