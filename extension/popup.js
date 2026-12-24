@@ -1,0 +1,39 @@
+const form = document.querySelector("form"),
+  toggle = document.querySelector("#toggle"),
+  state = document.querySelector("#state");
+async function send(action, code) {
+  toggle.disabled = form.querySelector("button").disabled = true;
+  try {
+    const result = await chrome.runtime.sendMessage({ action, code });
+    if (result.error) {
+      state.textContent = result.error;
+      return;
+    }
+    form.hidden = result.connected;
+    toggle.hidden = !result.connected;
+    toggle.textContent = result.paused ? "Resume" : "Pause";
+    state.textContent = result.connected
+      ? (result.paused ? "Paused" : "Connected") +
+        " · " +
+        result.count +
+        " posted in 24h · " +
+        result.attempts +
+        "/10 attempts. " +
+        result.warmup +
+        ". " +
+        (result.note || "")
+      : "Disconnected. Generate a code in Phonorix Settings.";
+    form.reset();
+  } catch {
+    state.textContent = "Connection unavailable. Reopen the popup.";
+  } finally {
+    toggle.disabled = form.querySelector("button").disabled = false;
+  }
+}
+form.onsubmit = (e) => {
+  e.preventDefault();
+  send("connect", form.querySelector("input").value.trim());
+};
+toggle.onclick = () =>
+  send(toggle.textContent === "Pause" ? "pause" : "resume");
+send("status");

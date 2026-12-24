@@ -34,7 +34,7 @@ export default function Page() {
         <h2>Approval and control</h2>
         <p>
           Approval saves a decision. Only a separate confirmed submission sends the approved
-          reply to Reddit through a configured account. LinkedIn sharing is manual. The public
+          reply to Reddit through a configured account. The optional Chrome extension checks the active LinkedIn profile locally and sends only comments marked Approve &amp; post. We store hashed connection credentials, delivery status and available comment links. Revoke access in Settings. The public
           demo never posts.
         </p>
         <h2>Contact</h2>

@@ -30,6 +30,12 @@ async function reddit(db: SupabaseClient, query: string) {
 
 export async function scan(db: SupabaseClient, product: Product) {
   const { user_id, platforms } = product;
+  const { data: connection } = await db.rpc("extension_action", {
+    p_action: "status",
+    p_user: user_id,
+    p_hash: "",
+  });
+  const warmup = connection?.connected && connection.phase === 1;
   const phrases = await queries(product);
   const rotation = Math.floor(Date.now() / 600000) + Math.floor(Date.now() / 86400000);
   const variants = [
@@ -72,7 +78,12 @@ export async function scan(db: SupabaseClient, product: Product) {
     }
     if (platforms.includes("LinkedIn"))
       searches.push(
-        searchExa("LinkedIn", phrase, false, i === 2 ? 0 : [7, 30, 90][(rotation + i) % 3]),
+        searchExa(
+          "LinkedIn",
+          phrase,
+          false,
+          warmup ? 3 : i === 2 ? 0 : [7, 30, 90][(rotation + i) % 3],
+        ),
       );
   }
 
@@ -164,13 +175,14 @@ export async function scan(db: SupabaseClient, product: Product) {
   if (posts.size) {
     const rows = found.map((post) => ({
       platform: post.platform,
+      published_at: post.published ? new Date(post.published).toISOString() : null,
       source_url: post.source_url,
       body: post.body,
       user_id,
       rule_note:
         post.platform === "Reddit"
           ? "Check the subreddit rules before posting. Disclose any affiliation and avoid promotional links."
-          : "LinkedIn is manual. Check the original post and share your reply yourself.",
+          : "Check the original LinkedIn post and disclose your affiliation.",
     }));
     // Split only rejected data batches. Never fan out on auth or network failures.
     async function save(batch: typeof rows): Promise<number> {
@@ -243,7 +255,17 @@ export async function scan(db: SupabaseClient, product: Product) {
           batch.slice(i, i + 2).map(async (post, j) => {
             const intent = values[i + j];
             const reply =
-              intent >= 50 ? await draft(product, post, models, draftedWith) : null;
+              intent >= 50
+                ? await draft(
+                    product,
+                    post,
+                    models,
+                    draftedWith,
+                    connection?.connected &&
+                      connection.phase === 2 &&
+                      post.platform === "LinkedIn",
+                  )
+                : null;
             await db
               .rpc("score_opportunity", {
                 p_user: user_id,

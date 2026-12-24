@@ -1,0 +1,164 @@
+import { identity, comment } from "./linkedin.js";
+const store = chrome.storage.local;
+store.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const endpoint = "https://phonorix-ai.vercel.app/api/extension";
+async function api(token, body) {
+  const response = await fetch(endpoint, {
+    method: body ? "POST" : "GET",
+    credentials: "omit",
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(10000),
+    headers: {
+      "Content-Type": "application/json",
+      ...(token && { Authorization: "Bearer " + token }),
+    },
+    body: JSON.stringify(body),
+  });
+  if (response.status === 401 && token) await store.clear();
+  if (!response.ok)
+    throw new Error(
+      response.status === 401
+        ? "Expired code or revoked connection. Generate a new code."
+        : "Could not confirm with Phonorix. Check your connection.",
+    );
+  return response.json();
+}
+async function inject(tabId, func, args = []) {
+  const [entry] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func,
+    args,
+  });
+  return entry.result;
+}
+function progress(data) {
+  return {
+    connected: true,
+    count: data.count,
+    attempts: data.attempts,
+    warmup:
+      data.phase === 2
+        ? "Phase 2 · Product replies"
+        : "Phase 1 · Warmup · " +
+          data.progress +
+          "/" +
+          data.target +
+          " " +
+          data.unit,
+  };
+}
+async function controls({ action, code }) {
+  const { token, note } = await store.get(["token", "note"]);
+  if (action === "connect" && !token) {
+    const [tab] = await chrome.tabs.query({
+      active: true,
+      currentWindow: true,
+    });
+    const account =
+      tab?.url?.startsWith("https://www.linkedin.com/") &&
+      (await inject(tab.id, identity));
+    if (!account)
+      throw new Error(
+        "Open LinkedIn with your personal profile photo visible, then reconnect.",
+      );
+    const data = await api(null, { action, code });
+    await store.set({ account, token: data.token, paused: false });
+    return progress(data);
+  }
+  if (!token) return { connected: false };
+  if (action === "pause") await store.set({ paused: true });
+  const data = await api(token, action === "status" ? undefined : { action });
+  if (action === "resume") await store.set({ paused: false, note: "" });
+  const { paused } = await store.get("paused");
+  return {
+    ...progress(data),
+    paused: data.paused || paused,
+    note: action === "resume" ? "" : note,
+  };
+}
+chrome.runtime.onMessage.addListener((msg, sender, respond) => {
+  if (sender.url !== chrome.runtime.getURL("popup.html")) return;
+  controls(msg).then(respond, (err) => respond({ error: err.message }));
+  return true;
+});
+async function deliver(token, account, job) {
+  const start = Date.now();
+  const tab = await chrome.tabs.create({ active: false, url: job.url });
+  try {
+    for (let i = 0; i < 30; i++) {
+      const current = await chrome.tabs.get(tab.id);
+      if (current.status === "complete" && current.url) break;
+      await wait(500);
+    }
+    const ready = await inject(tab.id, comment, [job, account, "prepare"]);
+    if (ready !== "ready") return ready;
+    await wait(1800 + Math.random() * 1800);
+    const remote = await api(token);
+    const local = await store.get(["paused", "token"]);
+    if (
+      local.paused ||
+      token !== local.token ||
+      remote.paused ||
+      Date.now() - start > 45000
+    )
+      return "Paused";
+    return await inject(tab.id, comment, [job, account, "submit"]);
+  } finally {
+    await chrome.tabs.remove(tab.id).catch(() => {});
+  }
+}
+async function tick() {
+  const { token, account, paused, pending } = await store.get(null);
+  if (!token) return;
+  // A lost receipt may be retried. Never replay a click.
+  if (pending) {
+    await api(token, pending);
+    await store.remove("pending");
+    return;
+  }
+  if (paused) return;
+  const data = await api(token);
+  const job = data.job;
+  if (
+    data.paused ||
+    !job ||
+    !/^https:\/\/www\.linkedin\.com\/feed\/update\/urn:li:(activity|ugcPost|share):\d+\/$/.test(
+      job.url,
+    )
+  )
+    return;
+  await api(token, { action: "claim", id: job.id, text: job.text });
+  const result = await deliver(token, account, job).catch(
+    () => "Delivery unconfirmed",
+  );
+  const posted = result?.posted === true;
+  const reason = typeof result === "string" ? result : "Delivery unconfirmed";
+  const receipt = posted
+    ? { action: "posted", id: job.id, url: result.url }
+    : {
+        action: reason === "Editor unavailable" ? "failed" : "restricted",
+        id: job.id,
+        reason,
+      };
+  await store.set({
+    pending: receipt,
+    note: posted ? "Last comment verified." : reason,
+    ...(receipt.action === "restricted" && { paused: true }),
+  });
+  await api(token, receipt);
+  await store.remove("pending");
+}
+async function schedule() {
+  if (!(await chrome.alarms.get("poll")))
+    await chrome.alarms.create("poll", { periodInMinutes: 3 });
+}
+chrome.runtime.onInstalled.addListener(schedule);
+chrome.runtime.onStartup.addListener(schedule);
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name === "poll")
+    tick().catch(() =>
+      store.set({ note: "Check connection and dashboard before sharing." }),
+    );
+});

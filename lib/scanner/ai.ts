@@ -45,7 +45,7 @@ export async function scoringModels() {
 class Unavailable extends Error {}
 
 async function ask<T>(
-  { description, problem, audience, keywords }: Product,
+  { name, description, problem, audience, keywords }: Product,
   posts: Post[],
   instruction: string,
   schema: z.ZodType<T>,
@@ -59,6 +59,7 @@ async function ask<T>(
     ? "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
     : "https://api.openai.com/v1/chat/completions";
   const data = {
+    name: clean(name || ""),
     description: clean(description),
     problem: clean(problem),
     audience: clean(audience),
@@ -170,7 +171,10 @@ async function withBackoff<T>(
 ): Promise<T> {
   const failures: string[] = [];
   for (const [index, model] of attempts.entries()) {
-    if (index) await new Promise((resolve) => setTimeout(resolve, task === "Drafting" ? 1000 * index : 400 * index));
+    if (index)
+      await new Promise((resolve) =>
+        setTimeout(resolve, task === "Drafting" ? 1000 * index : 400 * index),
+      );
     try {
       return await run(model);
     } catch (error) {
@@ -186,6 +190,7 @@ export async function draft(
   post: Post,
   models = preferred,
   used?: Set<string>,
+  productReply = false,
 ): Promise<string> {
   const gemini = process.env.GEMINI_API_KEY?.trim();
   const attempts = gemini ? [...models] : ["gpt-6.2-sol"];
@@ -196,7 +201,10 @@ export async function draft(
     const { reply } = await ask(
       product,
       [post],
-      "Write a short, conversational reply in the author's language. Address their specific question with practical advice. No pitch, brand mention, DM request, fabricated experience or unsupported claims. Use plain text.",
+      "Write a short, conversational reply in the author's language. Address their specific question with practical advice. No pitch, DM request, fabricated experience or unsupported claims. Use plain text. " +
+        (productReply
+          ? "Only if directly relevant, mention the product once and disclose your affiliation."
+          : "No product or brand mentions, no links."),
       z.object({ reply: z.string().trim().min(1).max(1500) }),
       model,
     );

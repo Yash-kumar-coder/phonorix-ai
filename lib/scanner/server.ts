@@ -28,7 +28,7 @@ export function notices() {
   if (!exaKey()) list.push("Set EXA_API_KEY for LinkedIn search and Reddit fallback.");
   else if (!redditOAuth())
     list.push(
-      "Exa searches public Reddit and LinkedIn posts. Share approved replies manually.",
+      "Exa searches public Reddit and LinkedIn posts. Connect Chrome in Settings for LinkedIn posting or share manually.",
     );
   if (!redditOAuth() && !exaKey())
     list.push(

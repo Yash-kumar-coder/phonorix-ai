@@ -19,7 +19,7 @@ export default function Page() {
         <h2>Approval and posting</h2>
         <p>
           Nothing posts without your approval. You are responsible for messages you choose to
-          publish and for following platform and community rules. LinkedIn sharing is manual.
+          publish and for following platform and community rules. LinkedIn automation may violate platform rules and trigger restrictions. Only use the extension where permitted.
         </p>
         <h2>Acceptable use</h2>
         <p>

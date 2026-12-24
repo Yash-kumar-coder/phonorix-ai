@@ -120,6 +120,189 @@ async function request(path: string, body = {}) {
         : "Could not confirm the scan. Check your connection and reload.",
   };
 }
+function ExtensionSettings() {
+  const [code, setCode] = useState("");
+  const [status, setStatus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [warm, setWarm] = useState<{
+    phase: number;
+    unit: string;
+    progress: number;
+    target: number;
+  }>();
+  async function change(
+    action: "generate" | "revoke" | "status" | "target" | "advance",
+    fields?: FormData,
+  ) {
+    if (
+      (action === "generate" || action === "revoke") &&
+      !window.confirm(
+        "This disconnects the previous extension, resets warmup and cancels queued jobs. A submission already in progress may complete. Continue?",
+      )
+    )
+      return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/extension", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action,
+          ...(fields && {
+            unit: fields.get("unit"),
+            target: Number(fields.get("target")),
+          }),
+        }),
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setWarm(data.connected ? data : undefined);
+      setCode(data.code ?? "");
+      setStatus(
+        data.code
+          ? "Single-use code · expires in 10 minutes"
+          : data.connected
+            ? data.paused
+              ? "Paused"
+              : "Connected"
+            : "Disconnected",
+      );
+    } catch {
+      setStatus(
+        action === "advance"
+          ? "Finish queued jobs and refresh warmup progress first."
+          : "Could not confirm the connection. Refresh status before continuing.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  useEffect(() => {
+    void change("status");
+  }, []);
+  return (
+    <>
+      <h2>LinkedIn · Chrome extension</h2>
+      <p>
+        In chrome://extensions enable Developer mode, select Load unpacked and
+        choose the Phonorix extension folder. Open your LinkedIn feed, check the
+        account, then paste the code in Phonorix → Connect.
+      </p>
+      <p>
+        Only Approve &amp; post queues a comment. Up to 10 attempts per 24
+        hours, at least 15 minutes apart. LinkedIn may restrict accounts for
+        automation. Use manual sharing where required.
+      </p>
+      <p role="status">{status}</p>
+      {code && (
+        <input
+          className="w-full"
+          aria-label="Single-use connect code"
+          readOnly
+          value={code}
+          onFocus={(e) => e.target.select()}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button disabled={busy} onClick={() => change("generate")}>
+          Generate code
+        </Button>
+        <Button
+          disabled={busy}
+          variant="outline"
+          onClick={() => change("revoke")}
+        >
+          Revoke
+        </Button>
+        <Button
+          disabled={busy}
+          variant="ghost"
+          onClick={() => change("status")}
+        >
+          Refresh status
+        </Button>
+      </div>
+      <h3>
+        {warm?.phase === 2 ? "Phase 2 · Product replies" : "Phase 1 · Warmup"}
+      </h3>
+      {warm?.phase === 2 ? (
+        <p>
+          Answer the question first. Only mention your product when relevant and
+          disclose your affiliation. Every reply still requires approval.
+        </p>
+      ) : (
+        <p>
+          Give specific help on posts published within 72 hours. No product
+          mentions or links. Review every comment. Only verified comments or
+          distinct UTC days with a verified comment count.
+        </p>
+      )}
+      {warm && (
+        <>
+          <p>
+            {warm.progress} of {warm.target} {warm.unit}
+          </p>
+          <progress
+            className="w-full"
+            aria-label="Warmup progress"
+            value={Math.min(warm.progress, warm.target)}
+            max={warm.target}
+          />
+          {warm.phase === 1 && (
+            <>
+              <form
+                key={warm.target + warm.unit}
+                className="flex flex-wrap gap-2 items-center"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void change("target", new FormData(e.currentTarget));
+                }}
+              >
+                <label>
+                  Target{" "}
+                  <input
+                    className="w-20"
+                    required
+                    type="number"
+                    name="target"
+                    min={1}
+                    max={365}
+                    defaultValue={warm.target}
+                  />
+                </label>
+                <select
+                  aria-label="Target unit"
+                  name="unit"
+                  defaultValue={warm.unit}
+                >
+                  <option value="comments">Comments</option>
+                  <option value="days">Active days</option>
+                </select>
+                <Button variant="outline" disabled={busy}>
+                  Save target
+                </Button>
+              </form>
+              <Button
+                disabled={busy || warm.progress < warm.target}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      "Switch to product replies for future drafts? Each still needs approval.",
+                    )
+                  )
+                    void change("advance");
+                }}
+              >
+                Switch to Phase 2
+              </Button>
+            </>
+          )}
+        </>
+      )}
+      {!warm && <p>Connect and refresh status to set your warmup target.</p>}
+    </>
+  );
+}
 function Metrics() {
   return (
     <dl className="metrics" aria-label="Post metrics unavailable">
@@ -155,24 +338,54 @@ function Card({
   const [copied, setCopied] = useState(false);
   const line =
     item.body.match(/[^.!?\n]+\?/) || item.body.match(/^[^.!?\n]+[.!]?/);
-  async function review(action: "approve" | "reject" | "edit") {
+  async function review(
+    action: "approve" | "reject" | "edit" | "queue" | "copy",
+  ) {
     setBusy(true);
     setFeedback("");
     try {
       const client = browserClient();
       if (!client) throw new Error();
-      const { error } = await client.rpc("review_draft", {
-        p_id: item.id,
-        p_action: action,
-        p_expected: item.reply,
-        p_body: edit?.trim() ?? null,
-      });
+      const { error } =
+        action === "queue"
+          ? await client.rpc("queue_linkedin", {
+              p_id: item.id,
+              p_expected: item.reply,
+            })
+          : await client.rpc("review_draft", {
+              p_id: item.id,
+              p_action: action === "copy" ? "approve" : action,
+              p_expected: item.reply,
+              p_body: edit?.trim() ?? null,
+            });
+      if (error?.message === "Check freshness, product mentions and links") {
+        setFeedback(
+          "Warmup requires a dated post under 72 hours old and a helpful reply without product mentions or links.",
+        );
+        return;
+      }
+      if (error?.message === "Connect or resume the extension first") {
+        setFeedback(
+          "Connect Chrome in Settings or resume the extension. You can also approve and copy.",
+        );
+        return;
+      }
       if (error) throw error;
+      if (action === "copy") {
+        try {
+          await navigator.clipboard.writeText(item.reply);
+          setCopied(true);
+        } catch {
+          setFeedback("Approved. Use Copy reply to copy the text.");
+        }
+      }
       setEdit(undefined);
       refresh();
     } catch {
       setFeedback(
-        "Could not save. Check your connection or refresh to review the latest draft.",
+        action === "queue"
+          ? "Could not confirm the job. Refresh and check Settings before sharing manually."
+          : "Could not save. Check your connection or refresh to review the latest draft.",
       );
     } finally {
       setBusy(false);
@@ -207,6 +420,13 @@ function Card({
         </span>
       </div>
       <div className="content">
+        {item.platform === "LinkedIn" && (
+          <small>
+            {item.published_at
+              ? "Published " + new Date(item.published_at).toLocaleString()
+              : "Publication date unavailable · ineligible for warmup"}
+          </small>
+        )}
         <p className="question">
           {line ? (
             <>
@@ -221,7 +441,10 @@ function Card({
         <p className="rule">
           <ShieldCheck />
           <span>
-            <b>Community rules</b> · {item.rule_note}
+            <b>Community rules</b> ·{" "}
+            {item.platform === "LinkedIn"
+              ? "Check the original post and disclose your affiliation. Approve & post sends this reply automatically through your connected Chrome extension."
+              : item.rule_note}
           </span>
         </p>
         <div className="draft">
@@ -255,7 +478,23 @@ function Card({
                 <Check />
                 {item.posted ? "Posted" : "Approved"}
               </motion.strong>
-              {item.posting && !item.posted ? (
+              {item.comment_url && (
+                <a href={item.comment_url} target="_blank" rel="noreferrer">
+                  View comment
+                </a>
+              )}
+              {item.linkedin_state === "failed" && (
+                <span>
+                  {item.delivery_note}. Check LinkedIn before sharing.
+                </span>
+              )}
+              {item.linkedin_state === "queued" ? (
+                <span>Queued for Chrome</span>
+              ) : item.linkedin_state === "sending" ? (
+                <span>
+                  Awaiting confirmation. Check LinkedIn before sharing.
+                </span>
+              ) : item.posting && !item.posted ? (
                 <span>Awaiting confirmation. Check Reddit before sharing.</span>
               ) : (
                 !item.posted && (
@@ -328,9 +567,23 @@ function Card({
                 <Pencil />
                 Edit
               </Button>
-              <Button disabled={busy} onClick={() => review("approve")}>
+              {item.platform === "LinkedIn" && (
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => review("copy")}
+                >
+                  Approve &amp; copy
+                </Button>
+              )}
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  review(item.platform === "LinkedIn" ? "queue" : "approve")
+                }
+              >
                 <Check />
-                Approve
+                {item.platform === "LinkedIn" ? "Approve & post" : "Approve"}
               </Button>
             </>
           )}
@@ -361,8 +614,8 @@ function Activity({
       <section>
         <h2>Review totals</h2>
         <p>
-          Posted counts confirmed Reddit replies. These are also included in
-          Approved.
+          Posted counts confirmed Reddit submissions and LinkedIn comments
+          verified by Chrome. These are also included in Approved.
         </p>
         <div className="totals">
           {["All", ...platforms].map((name, i) => {
@@ -497,6 +750,13 @@ function Workspace({
       current = false;
     };
   }, [filter, status, offset, version]);
+  useEffect(() => {
+    if (tab > 1) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) reload((v) => v + 1);
+    }, 60000);
+    return () => window.clearInterval(timer);
+  }, [tab]);
   function changeFilter(platform: string, value: string, page = 0) {
     setInbox(undefined);
     filterBy(platform);
@@ -870,7 +1130,7 @@ function Workspace({
                 {platforms.map((platform) => (
                   <label className="setting" key={platform}>
                     {platform}
-                    {platform === "LinkedIn" ? " · Assisted" : ""}
+                    {platform === "LinkedIn" ? " · Chrome or manual" : ""}
                     <input
                       type="checkbox"
                       role="switch"
@@ -939,6 +1199,9 @@ function Workspace({
                 <p>Notifications are coming soon.</p>
               </section>
               <section>
+                <ExtensionSettings />
+              </section>
+              <section>
                 <h2>Danger zone</h2>
                 <p>
                   Account deletion becomes available when account management is
@@ -954,8 +1217,8 @@ function Workspace({
                   <div>
                     <strong>Nothing posts without your approval</strong>
                     <p>
-                      Every draft requires a decision. Approval alone never
-                      publishes a reply.
+                      Approve &amp; post authorizes automatic LinkedIn posting.
+                      Approve &amp; copy keeps sharing manual.
                     </p>
                   </div>
                   <strong className="locked">
@@ -971,7 +1234,7 @@ function Workspace({
                     </div>
                     <span>
                       {i === 1
-                        ? "Assisted mode · Share manually"
+                        ? "Chrome extension or manual"
                         : canPost
                           ? "Post after approval"
                           : "Copy and share manually"}

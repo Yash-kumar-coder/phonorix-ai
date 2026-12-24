@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><title>Phonorix AI</title>
+  <style>
+    body {
+      width: 280px;
+      padding: 18px;
+      background: #faf9f6;
+      color: #161616;
+      font: 14px/1.5 system-ui;
+    }
+    h1 {
+      font-size: 22px;
+      letter-spacing: -1px;
+      margin: 0;
+    }
+    button,
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      font: inherit;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      margin: 5px 0;
+    }
+    button {
+      background: #2b5cff;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    a {
+      color: inherit;
+    }
+  </style>
+  <h1>phonorix ai</h1>
+  <p id="state" role="status">Checking connection…</p>
+  <form hidden>
+    <p>
+      Open your LinkedIn feed in this tab. Check the account before connecting.
+      Approved jobs will publish automatically.
+    </p>
+    <label
+      >Connect code from Settings<input
+        type="password"
+        required
+        autocomplete="off"
+        pattern="[0-9a-f]{64}"
+    /></label>
+    <button>Connect</button>
+  </form>
+  <button id="toggle" hidden>Pause</button>
+  <p>
+    <a
+      href="https://phonorix-ai.vercel.app/dashboard"
+      target="_blank"
+      rel="noopener"
+      >Open dashboard</a
+    >
+  </p>
+  <script src="popup.js"></script>
+</html>

@@ -27,6 +27,10 @@ export type Reply = Post & {
   status: "pending" | "approved" | "rejected";
   posted: boolean;
   posting: boolean;
+  published_at?: string;
+  linkedin_state?: "queued" | "sending" | "posted" | "failed";
+  comment_url?: string;
+  delivery_note?: string;
 };
 
 export type Totals = {
