@@ -95,7 +95,7 @@ Review LinkedIn permissions and Chrome Web Store policies first. Add store icons
 
 ## Extension downloads and engagement
 
-After the extension migration, apply [engagement SQL](supabase/migrations/20261224074505_engagement.sql) once. No new keys are needed. Run tests/engagement.sql only against a disposable migrated test database.
+After the extension migration, apply [engagement SQL](supabase/migrations/20261224074505_engagement.sql) once. Then apply [pairing SQL](supabase/migrations/20261224075909_issue_extension_code.sql) once. No new keys are needed. Run tests/engagement.sql and tests/issue-extension-code.sql only against a disposable migrated test database. First-time pairing returns the database expiry. Replacing an active connection requires explicit confirmation.
 
 In Dashboard → Settings → Add Extension, download [the ZIP](https://phonorix-ai.vercel.app/phonorix-extension.zip), extract it and load that directory at chrome://extensions. For an existing unpacked installation, replace the files in the same directory and click Reload. Keep the same Chrome profile. The dashboard shows LinkedIn posts confirmed since midnight UTC. The safety cap still uses attempts over a rolling 24 hours. Dashboard pause and resume apply to posting and metrics.
 
