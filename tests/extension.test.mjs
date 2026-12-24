@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { comment, identity } from "../extension/linkedin.js";
+import { linkedIn as comment } from "../extension/linkedin.js";
 
 test("LinkedIn stops on restrictions, wrong account and changed draft", async (t) => {
   const job = {
@@ -41,7 +41,7 @@ test("LinkedIn stops on restrictions, wrong account and changed draft", async (t
     delete globalThis.document;
     delete globalThis.location;
   });
-  assert.equal(identity(), "own");
+  assert.equal((await comment()).photo, "own");
   assert.equal(await comment(job, "own", "submit"), "LinkedIn warning");
   document.body.innerText = "";
   assert.equal(await comment(job, "other", "submit"), "Account mismatch");
@@ -141,7 +141,7 @@ test("metrics are read-only, separate reply counts and suppress third-party view
     querySelector: (q) =>
       q.includes("actor")
         ? owner
-          ? photo
+          ? { querySelector: (q) => (q === "img" ? photo : null) }
           : null
         : q.includes("social-counts")
           ? counts
@@ -169,4 +169,53 @@ test("metrics are read-only, separate reply counts and suppress third-party view
   assert.equal((await comment(job, "own", "metrics")).views, 811);
   document.body.innerText = "Security check";
   assert.equal(await comment(job, "own", "metrics"), "LinkedIn warning");
+});
+
+test("Photo-free pairing uses only self links and signed-in metadata", async (t) => {
+  globalThis.location = new URL("https://www.linkedin.com/feed/");
+  const nodes = new Map();
+  globalThis.document = {
+    querySelector: (q) => [...nodes].find(([key]) => q.includes(key))?.[1],
+    querySelectorAll: (q) =>
+      [...nodes].filter(([key]) => q.includes(key)).map(([, node]) => node),
+  };
+  t.after(() => {
+    delete globalThis.location;
+    delete globalThis.document;
+  });
+  nodes.set("article a", { href: "/in/stranger/" });
+  assert.equal(await comment(), null);
+  nodes.set(".profile-card-profile-link", {
+    href: "/in/Solo-Founder/?trk=test",
+  });
+  assert.equal((await comment()).handle, "solo-founder");
+  nodes.clear();
+  nodes.set("header nav", { href: "/in/me/" });
+  nodes.set('nav a[data-test-id="profile-link"]', { href: "/in/founder/" });
+  assert.equal((await comment()).handle, "founder");
+  nodes.clear();
+  nodes.set('meta[name="memberId"]', { content: "123" });
+  assert.equal((await comment()).member, "123");
+  nodes.clear();
+  nodes.set(".feed-identity-module,", {
+    querySelector: () => ({ textContent: "Founder" }),
+  });
+  assert.deepEqual(await comment(), { partial: true });
+  nodes.clear();
+  globalThis.location = new URL("https://www.linkedin.com/in/me/");
+  nodes.set('meta[property="og:url"]', {
+    content: "https://www.linkedin.com/in/self/",
+  });
+  const self = () => comment(null, null, "self");
+  assert.equal((await self()).handle, "self");
+  assert.equal(await comment(), null);
+  nodes.clear();
+  globalThis.location = new URL("https://www.linkedin.com/in/real-member/");
+  assert.equal((await self()).handle, "real-member");
+  nodes.set("header nav", { href: "/in/someone-else/" });
+  assert.equal((await self()).error, "LI_CONFLICT");
+  location.pathname = "/login";
+  assert.equal((await self()).error, "LI_SIGN_IN");
+  location.pathname = "/checkpoint/";
+  assert.equal((await self()).error, "LI_CHECKPOINT");
 });

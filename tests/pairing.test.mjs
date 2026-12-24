@@ -19,7 +19,7 @@ test("dashboard bridge detects on localhost but only pairs from the production t
     };
     window.top = window;
     const runtime = {
-      getManifest: () => ({ version: "0.3.0" }),
+      getManifest: () => ({ version: "0.4.0" }),
       sendMessage: async (msg) => {
         assert.deepEqual({ ...msg }, { action: "connect", code });
         calls++;
@@ -33,7 +33,7 @@ test("dashboard bridge detects on localhost but only pairs from the production t
       location: { origin: site, pathname: "/dashboard" },
       chrome: { runtime },
     });
-    assert.equal(dataset.phonorixExtension, "0.3.0");
+    assert.equal(dataset.phonorixExtension, "0.4.0");
     return window;
   }
   assert.equal(install("http://localhost:3000").message, undefined);
@@ -60,7 +60,10 @@ test("dashboard bridge detects on localhost but only pairs from the production t
 test("pairing checks sender, LinkedIn session and storage without returning secrets", async (t) => {
   let receive,
     closed = 0,
-    loggedIn = false;
+    loggedIn = false,
+    redirected = false,
+    haveHandle = true;
+  t.mock.method(globalThis, "setTimeout", (fn) => queueMicrotask(fn));
   const state = {};
   const event = { addListener() {} };
   globalThis.chrome = {
@@ -74,6 +77,7 @@ test("pairing checks sender, LinkedIn session and storage without returning secr
     storage: {
       local: {
         setAccessLevel() {},
+        remove: async (key) => delete state[key],
         get: async () => ({ ...state }),
         set: async (data) => Object.assign(state, data),
       },
@@ -82,19 +86,36 @@ test("pairing checks sender, LinkedIn session and storage without returning secr
     tabs: {
       create: async (opts) => {
         assert.equal(opts.active, false);
+        redirected = false;
         return { id: 4 };
+      },
+      update: async (id, opts) => {
+        assert.equal(id, 4);
+        assert.equal(opts.url, "https://www.linkedin.com/in/me/");
+        redirected = true;
       },
       get: async () => ({
         status: "complete",
-        url: "https://www.linkedin.com/" + (loggedIn ? "feed/" : "login"),
+        url:
+          "https://www.linkedin.com/" +
+          (redirected ? "in/own/" : loggedIn ? "feed/" : "login"),
       }),
       remove: async () => closed++,
     },
-    scripting: { executeScript: async () => [{ result: "own" }] },
+    scripting: {
+      executeScript: async () => [
+        {
+          result:
+            redirected && haveHandle ? { handle: "own" } : { partial: true },
+        },
+      ],
+    },
   };
   t.after(() => delete globalThis.chrome);
   const api = t.mock.method(globalThis, "fetch", async (url, init) => {
     assert.equal(url, origin + "/api/extension");
+    if (JSON.parse(init.body).action === "pause")
+      return Response.json({ paused: true });
     assert.deepEqual(JSON.parse(init.body), { action: "connect", code });
     return Response.json({ token: "b".repeat(64) });
   });
@@ -119,13 +140,21 @@ test("pairing checks sender, LinkedIn session and storage without returning secr
   }
   assert.equal(receive({ action: "resume" }, sender, assert.fail), undefined);
   const pair = () => new Promise((resolve) => receive(msg, sender, resolve));
-  assert.match((await pair()).error, /Sign in to LinkedIn/);
+  assert.match((await pair()).error, /\[LI_SIGN_IN\] Sign in to LinkedIn/);
   assert.equal(api.mock.callCount(), 0);
   loggedIn = true;
   const result = await pair();
   assert.equal(result.connected, true);
   assert.equal(result.token, undefined);
   assert.equal(state.token, "b".repeat(64));
-  assert.equal(state.account, "own");
+  assert.equal(state.account.handle, "own");
   assert.equal(closed, 2);
+  delete state.token;
+  haveHandle = false;
+  const partial = await pair();
+  assert.equal(partial.connected, true);
+  assert.match(partial.note, /LI_PARTIAL/);
+  assert.equal(state.paused, true);
+  assert.equal(state.pauseRequested, undefined);
+  assert.equal(api.mock.callCount(), 3);
 });

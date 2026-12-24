@@ -130,20 +130,20 @@ async function request(path: string, body = {}) {
 }
 const production = "https://phonorix-ai.vercel.app";
 function pairWithChrome(code: string) {
-  return new Promise<string>((resolve) => {
+  return new Promise<{ error?: string; notice?: string }>((resolve) => {
     const { port1, port2 } = new MessageChannel();
     let ready = false;
     let timeout = setTimeout(
       () =>
         finish(
-          "No response from the extension. Reload it in Chrome and refresh the dashboard.",
+          "[PAIR_BRIDGE] No response from the extension. Reload it in Chrome and refresh the dashboard.",
         ),
       3000,
     );
-    function finish(error: string) {
+    function finish(error?: string, notice?: string) {
       clearTimeout(timeout);
       port1.close();
-      resolve(error);
+      resolve({ error, notice });
     }
     port1.onmessage = ({ data }) => {
       if (!ready && data === "ready") {
@@ -152,7 +152,7 @@ function pairWithChrome(code: string) {
         timeout = setTimeout(
           () =>
             finish(
-              "Chrome did not finish pairing. Refresh status and check your LinkedIn sign-in.",
+              "[PAIR_TIMEOUT] Chrome did not finish pairing. Refresh status and check your LinkedIn sign-in.",
             ),
           35000,
         );
@@ -160,8 +160,9 @@ function pairWithChrome(code: string) {
       } else
         finish(
           ready && data?.connected === true
-            ? ""
-            : data?.error || "Chrome could not confirm pairing.",
+            ? undefined
+            : data?.error || "[PAIR_BRIDGE] Chrome could not confirm pairing.",
+          data?.notice,
         );
     };
     window.postMessage("phonorix-pair", production, [port2]);
@@ -289,9 +290,12 @@ function ExtensionSettings({ banner }: { banner?: () => void }) {
           throw new Error();
         if (action === "connect") {
           setPair(undefined);
-          const failure = await pairWithChrome(data.code);
-          if (failure) setError(failure);
-          else await refreshConnection();
+          const { error, notice } = await pairWithChrome(data.code);
+          if (error) setError(error);
+          else {
+            await refreshConnection();
+            if (notice) setError(notice);
+          }
           return;
         }
         setPair(data);

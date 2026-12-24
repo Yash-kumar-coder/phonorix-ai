@@ -30,7 +30,10 @@ if (window === window.top) {
           });
           port.postMessage(
             result?.connected
-              ? { connected: true }
+              ? {
+                  connected: true,
+                  ...(result.partial && { notice: result.note }),
+                }
               : {
                   error:
                     result?.error || "Chrome did not confirm the connection.",
