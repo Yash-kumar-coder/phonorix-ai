@@ -1,6 +1,7 @@
 import "./fonts.css";
 import type { Metadata } from "next";
 import { siteUrl } from "../lib/site-url";
+import SiteAnalytics from "../components/analytics";
 
 const title = "Phonorix AI — Approval-first marketing";
 const description =
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>{children}<SiteAnalytics /></body>
     </html>
   );
 }

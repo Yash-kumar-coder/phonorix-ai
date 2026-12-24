@@ -30,9 +30,11 @@ import {
   Download,
   Package,
   Settings,
+  Users,
 } from "lucide-react";
 import { Button } from "./ui/button";
 import { platforms, type Reply, type Totals } from "../lib/scanner";
+import { WaitlistAdmin } from "./waitlist";
 
 function Logo() {
   return (
@@ -79,7 +81,7 @@ function Badge({ i }: { i: number }) {
     </span>
   );
 }
-const tabs = [
+const baseTabs = [
   "Approval Replies",
   "Activity",
   "Product",
@@ -1146,6 +1148,7 @@ type WorkspaceProps = {
   notices: string[];
   lastScan?: string;
   canPost: boolean;
+  owner?: boolean;
 };
 function Workspace({
   userId,
@@ -1156,7 +1159,9 @@ function Workspace({
   notices,
   lastScan,
   canPost,
+  owner,
 }: WorkspaceProps) {
+  const tabs = owner ? [...baseTabs, "Waitlist"] : baseTabs;
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState("");
   const [loggingOut, setLoggingOut] = useState(false);
@@ -1286,7 +1291,7 @@ function Workspace({
         <nav aria-label="Dashboard" className={menu ? "open" : ""}>
           <small>Workspace</small>
           {tabs.map((name, i) => {
-            const Icon = [Inbox, ChartColumn, Package, Settings, TrendingUp][i];
+            const Icon = [Inbox, ChartColumn, Package, Settings, TrendingUp, Users][i];
             return (
               <Button
                 key={name}
@@ -1349,11 +1354,13 @@ function Workspace({
                 "Describe your product once to shape your reply drafts.",
                 "Control your workspace and review the publishing rules.",
                 "See how conversations are developing after your replies were posted.",
+                "Pre-registrations, who joined, and which marketing source brought them.",
               ][tab]
             }
           </p>
           {tab === 0 && <ExtensionSettings banner={() => go(3)} />}
           {tab === 4 && <Engagement />}
+          {tab === 5 && owner && <WaitlistAdmin />}
           {(tab === 0 || tab === 2) && notices.length > 0 && (
             <ul className="notices">
               {notices.map((notice) => (

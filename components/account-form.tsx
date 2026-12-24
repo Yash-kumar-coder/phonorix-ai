@@ -2,6 +2,7 @@
 import { browserClient } from "../lib/auth/browser";
 import { supabaseKey, supabaseUrl } from "../lib/auth/config";
 import Link from "next/link";
+import { trackEvent } from "../lib/analytics";
 import { useState } from "react";
 import type { FormEvent } from "react";
 
@@ -94,6 +95,7 @@ export default function AccountForm({
           );
           return;
         }
+        trackEvent("signup");
         if (!data.session) {
           form.reset();
           setMessage(
